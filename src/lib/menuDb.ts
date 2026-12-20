@@ -24,6 +24,91 @@ const fail = (e: { message: string; code?: string }): never => {
   throw new DbError(e.message, e.code);
 };
 
+/**
+ * Linked locations (chains) point at a root restaurant via `menu_source_id` and share its menu,
+ * photos and AI-image quota. Sensory/accessibility profiles stay per `restaurant.id`.
+ */
+export const effectiveMenuRestaurantId = (r: { id: string; menu_source_id?: string | null }): string =>
+  r.menu_source_id ?? r.id;
+
+export interface RootRestaurant {
+  id: string;
+  name: string;
+  address: string;
+}
+
+/** Lowercase, drop apostrophes, turn other punctuation into spaces. "McDonald's - Main St." -> "mcdonalds main st" */
+export function normalizeName(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/['\u2019`]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** Best root restaurant whose name equals (or contains, on word boundaries) the typed name. */
+export function findMatchingRoot(name: string, roots: RootRestaurant[]): RootRestaurant | null {
+  const n = normalizeName(name);
+  if (n.length < 3) return null;
+  let best: RootRestaurant | null = null;
+  let bestScore = 0;
+  for (const r of roots) {
+    const m = normalizeName(r.name);
+    if (m.length < 3) continue;
+    let score = 0;
+    if (m === n) score = 3;
+    else if (Math.min(m.length, n.length) >= 4 && (` ${n} `.includes(` ${m} `) || ` ${m} `.includes(` ${n} `))) {
+      score = 2 - Math.abs(m.length - n.length) / 1000;
+    }
+    if (score > bestScore) {
+      best = r;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** All root restaurants (not linked locations). Returns [] if the column isn't migrated yet. */
+export async function loadRootRestaurants(): Promise<RootRestaurant[]> {
+  const { data, error } = await client()
+    .from("restaurants")
+    .select("id, name, address")
+    .is("menu_source_id", null)
+    .limit(2000);
+  if (error) return [];
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: String(r.id),
+    name: String(r.name ?? ""),
+    address: typeof r.address === "string" ? r.address : "",
+  }));
+}
+
+/** Create another location that shares `rootId`'s menu and photos. Returns the new restaurant id. */
+export async function createLinkedLocation(args: { rootId: string; name: string; address: string }): Promise<string> {
+  const db = client();
+  // Always point at the root, even if handed a linked location.
+  const { data: src, error: srcErr } = await db
+    .from("restaurants")
+    .select("id, menu_source_id")
+    .eq("id", args.rootId)
+    .maybeSingle();
+  if (srcErr) fail(srcErr);
+  if (!src) throw new DbError("That restaurant no longer exists.", "missing-root");
+  const { data, error } = await db
+    .from("restaurants")
+    .insert({
+      name: args.name.trim(),
+      address: args.address.trim() || null,
+      menu_source_id: effectiveMenuRestaurantId({ id: String(src.id), menu_source_id: src.menu_source_id as string | null }),
+    })
+    .select("id")
+    .single();
+  if (error) fail(error);
+  return String(data!.id);
+}
+
+type Row = Record<string, unknown>;
+
 export type PublishResult =
   | { status: "published"; restaurantId: string; points: number }
   | { status: "exists"; restaurantId: string; itemCount: number };
@@ -47,14 +132,16 @@ export async function publishMenu(args: {
 
   let restaurantId = args.knownRestaurantId;
   let existed = !!restaurantId;
+  let menuRestaurantId: string | undefined;
 
   if (!restaurantId) {
-    let q = db.from("restaurants").select("id").ilike("name", name.replace(/[\\%_]/g, "\\$&"));
+    let q = db.from("restaurants").select("id, menu_source_id").ilike("name", name.replace(/[\\%_]/g, "\\$&"));
     q = address ? q.eq("address", address) : q.is("address", null);
     const { data, error } = await q.limit(1);
     if (error) fail(error);
     if (data && data.length > 0) {
       restaurantId = String(data[0].id);
+      menuRestaurantId = effectiveMenuRestaurantId({ id: restaurantId, menu_source_id: data[0].menu_source_id as string | null });
       existed = true;
     }
   }
@@ -68,17 +155,19 @@ export async function publishMenu(args: {
     if (error) fail(error);
     restaurantId = String(data!.id);
   } else if (existed && !args.addToExisting) {
+    menuRestaurantId ??= await menuIdFor(restaurantId);
     const { count, error } = await db
       .from("menu_items")
       .select("id", { count: "exact", head: true })
-      .eq("restaurant_id", restaurantId)
+      .eq("restaurant_id", menuRestaurantId)
       .eq("is_active", true);
     if (error) fail(error);
     if ((count ?? 0) > 0) return { status: "exists", restaurantId, itemCount: count ?? 0 };
   }
 
+  menuRestaurantId ??= await menuIdFor(restaurantId);
   const rows = args.items.map((it) => ({
-    restaurant_id: restaurantId,
+    restaurant_id: menuRestaurantId,
     name: it.name.trim(),
     description: it.description.trim() || null,
     price: it.price,
@@ -98,11 +187,19 @@ export async function publishMenu(args: {
   return { status: "published", restaurantId, points };
 }
 
-type Row = Record<string, unknown>;
+/** The restaurant whose menu this id uses (itself unless it's a linked location). */
+async function menuIdFor(id: string): Promise<string> {
+  const { data } = await client().from("restaurants").select("id, menu_source_id").eq("id", id).maybeSingle();
+  return data ? effectiveMenuRestaurantId({ id, menu_source_id: data.menu_source_id as string | null }) : id;
+}
 
 export async function loadRestaurantMenu(id: string): Promise<{
   restaurant: { name: string; address: string };
   items: MenuItem[];
+  /** Set when this is a linked location: the root restaurant whose menu & photos it shares. */
+  menuSource: { id: string; name: string } | null;
+  /** For a root restaurant: how many other locations share its menu. */
+  linkedCount: number;
 } | null> {
   const db = client();
   const { data: r, error: rErr } = await db.from("restaurants").select("*").eq("id", id).maybeSingle();
@@ -110,10 +207,24 @@ export async function loadRestaurantMenu(id: string): Promise<{
   if (rErr) fail(rErr);
   if (!r) return null;
 
+  const menuId = effectiveMenuRestaurantId({ id, menu_source_id: (r as Row).menu_source_id as string | null | undefined });
+  let menuSource: { id: string; name: string } | null = null;
+  let linkedCount = 0;
+  if (menuId !== id) {
+    const { data: root } = await db.from("restaurants").select("name").eq("id", menuId).maybeSingle();
+    menuSource = { id: menuId, name: String((root as Row | null)?.name ?? "the main restaurant") };
+  } else {
+    const { count } = await db
+      .from("restaurants")
+      .select("id", { count: "exact", head: true })
+      .eq("menu_source_id", id);
+    linkedCount = count ?? 0;
+  }
+
   const { data: rows, error } = await db
     .from("menu_items")
     .select("*")
-    .eq("restaurant_id", id)
+    .eq("restaurant_id", menuId)
     .eq("is_active", true)
     .order("created_at", { ascending: true });
   if (error) fail(error);
@@ -143,6 +254,8 @@ export async function loadRestaurantMenu(id: string): Promise<{
       address: typeof rr.address === "string" ? rr.address : "",
     },
     items,
+    menuSource,
+    linkedCount,
   };
 }
 

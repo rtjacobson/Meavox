@@ -279,3 +279,37 @@ create policy "ai gens: read own" on public.ai_image_generations
 drop policy if exists "ai gens: insert own" on public.ai_image_generations;
 create policy "ai gens: insert own" on public.ai_image_generations
   for insert to authenticated with check (user_id = auth.uid());
+
+-- Meavox multi-location support (safe to re-run)
+-- A linked location points at its root restaurant and shares its menu & photos.
+-- Sensory/accessibility profiles stay per restaurant row.
+alter table public.restaurants
+  add column if not exists menu_source_id uuid references public.restaurants(id) on delete set null;
+create index if not exists restaurants_menu_source_idx on public.restaurants (menu_source_id);
+
+alter table public.restaurants drop constraint if exists restaurants_no_self_source;
+alter table public.restaurants
+  add constraint restaurants_no_self_source check (menu_source_id is null or menu_source_id <> id);
+
+-- Keep it one level deep: the source must be a root, and a restaurant that others link to can't be linked itself.
+create or replace function public.restaurants_check_menu_source()
+returns trigger
+language plpgsql
+set search_path = ''
+as $fn$
+begin
+  if new.menu_source_id is not null then
+    if exists (select 1 from public.restaurants where id = new.menu_source_id and menu_source_id is not null) then
+      raise exception 'menu_source_id must point to a root restaurant (one that is not itself linked)';
+    end if;
+    if exists (select 1 from public.restaurants where menu_source_id = new.id) then
+      raise exception 'this restaurant already has linked locations, so it cannot be linked to another';
+    end if;
+  end if;
+  return new;
+end;
+$fn$;
+drop trigger if exists restaurants_menu_source_guard on public.restaurants;
+create trigger restaurants_menu_source_guard
+  before insert or update of menu_source_id on public.restaurants
+  for each row execute function public.restaurants_check_menu_source();

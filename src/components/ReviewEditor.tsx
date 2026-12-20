@@ -1,11 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Info, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import SqlHelp from "./SqlHelp";
-import { DbError, publishMenu } from "@/lib/menuDb";
+import {
+  DbError,
+  createLinkedLocation,
+  findMatchingRoot,
+  loadRootRestaurants,
+  normalizeName,
+  publishMenu,
+  type RootRestaurant,
+} from "@/lib/menuDb";
 import type { ParseMenuResponse, ParsedItem } from "@/lib/parsedMenu";
 import type { DietaryTag } from "@/lib/types";
 
@@ -64,6 +72,42 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
   const [existing, setExisting] = useState<{ id: string; count: number } | null>(null);
   // After a partial failure, retry against the restaurant we already created.
   const [createdId, setCreatedId] = useState<string | undefined>();
+
+  // Chain detection: does this name match a restaurant that's already in Meavox?
+  const [roots, setRoots] = useState<RootRestaurant[]>([]);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadRootRestaurants()
+      .then((r) => !cancelled && setRoots(r))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const match = useMemo(() => {
+    const m = findMatchingRoot(restaurantName, roots);
+    if (!m || dismissed.includes(m.id)) return null;
+    // Same address means it's the same place, not another location; the normal publish flow handles that.
+    const a = normalizeName(address);
+    if (a && a === normalizeName(m.address)) return null;
+    return m;
+  }, [restaurantName, address, roots, dismissed]);
+
+  async function linkLocation() {
+    if (!match || !address.trim()) return;
+    setLinking(true);
+    setLinkError(null);
+    try {
+      const id = await createLinkedLocation({ rootId: match.id, name: restaurantName, address });
+      router.push(`/r/${id}`);
+    } catch (e) {
+      setLinkError(e instanceof Error ? e.message : "Couldn't link that location.");
+      setLinking(false);
+    }
+  }
 
   const categories = [...new Set(items.map((i) => i.category.trim()).filter(Boolean))];
 
@@ -183,6 +227,38 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
           />
         </label>
       </section>
+
+      {match && (
+        <div role="region" aria-label="Possible additional location" className="rounded-2xl border-2 border-gold bg-gold-light p-4 text-navy">
+          <p className="text-base">
+            Looks like <b>{match.name}</b> is already in Meavox{match.address ? ` (${match.address})` : ""}. Is this
+            another location?
+          </p>
+          {!address.trim() && (
+            <p className="mt-1 text-sm font-semibold">Enter this location&apos;s address above to link it.</p>
+          )}
+          <div className="mt-3 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={linkLocation}
+              disabled={linking || publishing || !address.trim()}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-navy px-4 font-extrabold text-gold disabled:opacity-50"
+            >
+              {linking && <Loader2 className="h-5 w-5 animate-spin" aria-hidden />}
+              Yes — link &amp; reuse menu
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissed((d) => [...d, match.id])}
+              disabled={linking}
+              className="min-h-12 rounded-xl border-2 border-navy px-4 font-bold"
+            >
+              No — add as separate restaurant
+            </button>
+          </div>
+          {linkError && <p role="alert" className="mt-2 text-sm font-semibold text-red-900">{linkError}</p>}
+        </div>
+      )}
 
       <datalist id="menu-categories">
         {categories.map((c) => (

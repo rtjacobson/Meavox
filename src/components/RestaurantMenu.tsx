@@ -14,7 +14,13 @@ type State =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "missing" }
-  | { kind: "ready"; restaurant: { name: string; address: string }; items: MenuItem[] };
+  | {
+      kind: "ready";
+      restaurant: { name: string; address: string };
+      items: MenuItem[];
+      menuSource: { id: string; name: string } | null;
+      linkedCount: number;
+    };
 
 export default function RestaurantMenu({ id }: { id: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -55,6 +61,14 @@ export default function RestaurantMenu({ id }: { id: string }) {
     return (
       <div className="py-16 text-center">
         <h1 className="text-2xl font-extrabold text-navy">{state.restaurant.name}</h1>
+        {state.menuSource && (
+          <p className="mt-1 text-sm text-navy/60">
+            Sharing menu &amp; photos with{" "}
+            <Link href={`/r/${state.menuSource.id}`} className="font-semibold underline">
+              {state.menuSource.name}
+            </Link>
+          </p>
+        )}
         <p className="mt-2 text-navy/70">No menu items yet.</p>
         <div className="mt-5 text-left">
           <AccessibilityCard restaurantId={id} />
@@ -63,7 +77,13 @@ export default function RestaurantMenu({ id }: { id: string }) {
           Scan this menu
         </Link>
         <div className="text-left">
-          <AdminBar restaurantId={id} name={state.restaurant.name} />
+          <AdminBar
+            restaurantId={id}
+            name={state.restaurant.name}
+            rootId={state.menuSource?.id ?? id}
+            rootName={state.menuSource?.name ?? state.restaurant.name}
+            linkedCount={state.linkedCount}
+          />
         </div>
       </div>
     );
@@ -83,9 +103,15 @@ export default function RestaurantMenu({ id }: { id: string }) {
     );
   return (
     <>
-      <MenuView restaurant={state.restaurant} restaurantId={id} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />
+      <MenuView restaurant={state.restaurant} restaurantId={id} menuSource={state.menuSource} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />
       <div className="px-4 pb-8">
-        <AdminBar restaurantId={id} name={state.restaurant.name} />
+        <AdminBar
+          restaurantId={id}
+          name={state.restaurant.name}
+          rootId={state.menuSource?.id ?? id}
+          rootName={state.menuSource?.name ?? state.restaurant.name}
+          linkedCount={state.linkedCount}
+        />
       </div>
     </>
   );

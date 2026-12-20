@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Megaphone, Check } from "lucide-react";
 import MenuCard from "./MenuCard";
 import ItemDetail from "./ItemDetail";
@@ -15,6 +16,7 @@ const TOAST_MS = 1800;
 export default function MenuView({
   restaurant,
   restaurantId,
+  menuSource,
   items,
   onItemImage,
   onItemUpdate,
@@ -22,6 +24,8 @@ export default function MenuView({
   restaurant: { name: string; address: string };
   /** Set for saved restaurants: shows the shared sensory & accessibility card. */
   restaurantId?: string;
+  /** Set on a linked location: the root restaurant whose menu & photos it shares. */
+  menuSource?: { id: string; name: string } | null;
   items: MenuItem[];
   onItemImage?: (id: string, url: string) => void;
   /** Set for saved menus: lets the detail view edit an item and replace its photo. */
@@ -75,6 +79,14 @@ export default function MenuView({
       <div>
         <h1 className="text-2xl font-extrabold text-navy">{restaurant.name}</h1>
         <p className="text-sm text-navy/60">{restaurant.address}</p>
+        {menuSource && (
+          <p className="text-sm text-navy/60">
+            Sharing menu &amp; photos with{" "}
+            <Link href={`/r/${menuSource.id}`} className="font-semibold underline">
+              {menuSource.name}
+            </Link>
+          </p>
+        )}
         <p className="mt-2 text-sm text-navy/70">
           Tap a photo for details. Tap <span className="font-bold">+</span> to add one to your order.
         </p>

@@ -53,7 +53,13 @@ export async function POST(request: Request) {
 
   // Server-side cap: 5 AI images per user per restaurant (counted from the log, so replacing
   // an AI photo with a real one doesn't free up a slot). Admins bypass it.
-  const restaurantId = String(item.restaurant_id);
+  // Counted against the restaurant that owns the menu, so linked locations share one quota.
+  const { data: owner } = await db
+    .from("restaurants")
+    .select("menu_source_id")
+    .eq("id", String(item.restaurant_id))
+    .maybeSingle();
+  const restaurantId = String(owner?.menu_source_id ?? item.restaurant_id);
   const { data: prof } = await signedIn.db.from("profiles").select("is_admin").eq("id", signedIn.user.id).maybeSingle();
   const isAdmin = prof?.is_admin === true;
   if (!isAdmin) {
