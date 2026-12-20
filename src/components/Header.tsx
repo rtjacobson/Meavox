@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AuthNav from "./AuthNav";
 
 export default function Header() {
   return (
@@ -20,6 +21,7 @@ export default function Header() {
           </span>
           <span className="text-2xl font-extrabold tracking-tight text-gold">Meavox</span>
         </Link>
+        <AuthNav />
       </div>
     </header>
   );

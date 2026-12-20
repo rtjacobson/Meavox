@@ -1,6 +1,7 @@
 ﻿import { supabase } from "./supabase";
-import type { DietaryTag, MenuItem } from "./types";
+import type { DietaryTag, ImageSource, MenuItem } from "./types";
 import type { ParsedItem } from "./parsedMenu";
+import { awardPoints } from "./points";
 
 const VALID_TAGS: DietaryTag[] = ["GF", "V", "VG", "Spicy"];
 
@@ -24,7 +25,7 @@ const fail = (e: { message: string; code?: string }): never => {
 };
 
 export type PublishResult =
-  | { status: "published"; restaurantId: string }
+  | { status: "published"; restaurantId: string; points: number }
   | { status: "exists"; restaurantId: string; itemCount: number };
 
 /**
@@ -93,7 +94,8 @@ export async function publishMenu(args: {
     (err as DbError & { restaurantId?: string }).restaurantId = restaurantId;
     throw err;
   }
-  return { status: "published", restaurantId };
+  const points = await awardPoints("menu_import");
+  return { status: "published", restaurantId, points };
 }
 
 type Row = Record<string, unknown>;
@@ -154,8 +156,18 @@ export interface ItemEdits {
   tags: DietaryTag[];
 }
 
-/** Save edited text fields. Throws if RLS blocked it (zero rows updated). */
-export async function updateMenuItem(id: string, e: ItemEdits): Promise<void> {
+const sameEdits = (a: ItemEdits, b: ItemEdits) =>
+  a.name.trim() === b.name.trim() &&
+  a.description.trim() === b.description.trim() &&
+  a.price === b.price &&
+  a.category.trim() === b.category.trim() &&
+  [...a.tags].sort().join() === [...b.tags].sort().join();
+
+/**
+ * Save edited text fields. Throws if RLS blocked it (zero rows updated).
+ * Returns the points earned (+10 only when something actually changed from `original`).
+ */
+export async function updateMenuItem(id: string, e: ItemEdits, original: ItemEdits): Promise<number> {
   const { data, error } = await client()
     .from("menu_items")
     .update({
@@ -171,10 +183,18 @@ export async function updateMenuItem(id: string, e: ItemEdits): Promise<void> {
   if (!data || data.length === 0) {
     throw new DbError("Supabase blocked saving the changes (no row was updated).", "rls-update");
   }
+  return sameEdits(e, original) ? 0 : awardPoints("item_edit");
 }
 
-/** Upload a real photo and point the item at it (image_source = 'community'). Returns the public URL. */
-export async function replaceItemPhoto(id: string, photo: Blob): Promise<string> {
+/**
+ * Upload a real photo and point the item at it (image_source = 'community').
+ * Returns the public URL and the points earned (+25 when it replaces an AI preview).
+ */
+export async function replaceItemPhoto(
+  id: string,
+  photo: Blob,
+  previousSource: ImageSource,
+): Promise<{ url: string; points: number }> {
   const db = client();
   const ext = photo.type.includes("png") ? "png" : photo.type.includes("webp") ? "webp" : "jpg";
   // Unique path per upload: replacing needs only INSERT on storage, never UPDATE/upsert.
@@ -193,5 +213,6 @@ export async function replaceItemPhoto(id: string, photo: Blob): Promise<string>
   if (!data || data.length === 0) {
     throw new DbError("Supabase blocked saving the photo URL (no row was updated).", "rls-update");
   }
-  return url;
+  const points = previousSource === "ai" ? await awardPoints("real_photo") : 0;
+  return { url, points };
 }

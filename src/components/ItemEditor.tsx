@@ -5,7 +5,6 @@ import { Camera, Loader2 } from "lucide-react";
 import SqlHelp from "./SqlHelp";
 import { downscaleImage } from "@/lib/image";
 import { DbError, replaceItemPhoto, updateMenuItem } from "@/lib/menuDb";
-import { IMAGES_SQL } from "@/lib/setupSql";
 import type { DietaryTag, MenuItem } from "@/lib/types";
 
 const ALL_TAGS: { tag: DietaryTag; label: string }[] = [
@@ -23,11 +22,14 @@ export default function ItemEditor({
   categories,
   onSaved,
   onCancel,
+  onEarned,
 }: {
   item: MenuItem;
   categories: string[];
   onSaved: (updated: MenuItem) => void;
   onCancel: () => void;
+  /** Called with the points a save or photo upload just earned. */
+  onEarned?: (points: number) => void;
 }) {
   const [name, setName] = useState(item.name);
   const [description, setDescription] = useState(item.description);
@@ -55,11 +57,12 @@ export default function ItemEditor({
     try {
       if (!file.type.startsWith("image/")) throw new Error("Choose a photo (JPG, PNG, or similar).");
       const blob = await downscaleImage(file, 1200, 0.85);
-      const url = await replaceItemPhoto(item.id, blob);
+      const { url, points } = await replaceItemPhoto(item.id, blob, current.image_source);
       const next = { ...current, image_url: url, image_source: "community" as const };
       setCurrent(next);
       onSaved(next);
-      setNotice("Real photo saved. Thanks!");
+      if (points > 0) onEarned?.(points);
+      setNotice(points > 0 ? `Real photo saved. +${points} pts!` : "Real photo saved. Thanks!");
     } catch (e) {
       fail(e);
     } finally {
@@ -77,7 +80,14 @@ export default function ItemEditor({
     setNotice(null);
     try {
       const edits = { name, description, price: Math.round(p * 100) / 100, category, tags };
-      await updateMenuItem(item.id, edits);
+      const points = await updateMenuItem(item.id, edits, {
+        name: item.name,
+        description: item.description,
+        price: item.price,
+        category: item.category,
+        tags: item.tags,
+      });
+      if (points > 0) onEarned?.(points);
       onSaved({
         ...current,
         name: edits.name.trim(),
@@ -165,7 +175,7 @@ export default function ItemEditor({
       </fieldset>
 
       {notice && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-900">{notice}</p>}
-      {error && (needsSql ? <SqlHelp message={error} sql={IMAGES_SQL} /> : (
+      {error && (needsSql ? <SqlHelp message={error} /> : (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-950">{error}</p>
       ))}
 

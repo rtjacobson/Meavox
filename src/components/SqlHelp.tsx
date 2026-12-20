@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { AlertCircle, Check, Copy, ExternalLink } from "lucide-react";
-import { SETUP_SQL, SQL_EDITOR_URL } from "@/lib/setupSql";
+import { MIGRATION_SQL, SQL_EDITOR_URL } from "@/lib/setupSql";
 
 /** Shown when Supabase rejects a read/insert (usually missing RLS policies or columns). */
-export default function SqlHelp({ message, sql = SETUP_SQL }: { message: string; sql?: string }) {
+export default function SqlHelp({ message, sql = MIGRATION_SQL }: { message: string; sql?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -25,8 +25,8 @@ export default function SqlHelp({ message, sql = SETUP_SQL }: { message: string;
         Supabase said: {message}
       </p>
       <p className="mt-2 text-sm">
-        This usually means the tables need Row Level Security policies that let the <code>anon</code> key
-        read and insert while we test. Paste this into the{" "}
+        This usually means the database setup hasn&apos;t been run yet (or you&apos;re signed out). Paste this
+        into the{" "}
         <a
           href={SQL_EDITOR_URL}
           target="_blank"
@@ -37,7 +37,7 @@ export default function SqlHelp({ message, sql = SETUP_SQL }: { message: string;
         </a>
         , click Run, then try again. It&apos;s safe to re-run and only creates what&apos;s missing.
       </p>
-      <p className="mt-1 text-xs font-semibold">Testing only: this lets anyone insert rows. We&apos;ll lock it down once accounts exist.</p>
+      <p className="mt-1 text-xs font-semibold">Menus stay public to read; adding or editing needs a signed-in account.</p>
       <button
         type="button"
         onClick={copy}

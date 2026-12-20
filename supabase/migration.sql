@@ -1,0 +1,202 @@
+-- Meavox 1/3: tables (safe to re-run)
+
+create table if not exists public.restaurants (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  address text,
+  google_place_id text unique,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.menu_items (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  name text not null,
+  description text,
+  price numeric(10,2) not null default 0,
+  category text,
+  dietary_tags text[] not null default '{}',
+  image_url text,
+  image_source text not null default 'ai',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- If the tables already existed, make sure every column we write is present.
+alter table public.restaurants add column if not exists created_at timestamptz not null default now();
+alter table public.menu_items add column if not exists created_at timestamptz not null default now();
+alter table public.restaurants add column if not exists address text;
+alter table public.restaurants add column if not exists google_place_id text;
+alter table public.menu_items add column if not exists description text;
+alter table public.menu_items add column if not exists price numeric(10,2) not null default 0;
+alter table public.menu_items add column if not exists category text;
+alter table public.menu_items add column if not exists dietary_tags text[] not null default '{}';
+alter table public.menu_items add column if not exists image_url text;
+alter table public.menu_items add column if not exists image_source text not null default 'ai';
+alter table public.menu_items add column if not exists is_active boolean not null default true;
+
+alter table public.restaurants enable row level security;
+alter table public.menu_items enable row level security;
+
+-- Meavox 2/3: photo bucket and image_source values (safe to re-run)
+
+insert into storage.buckets (id, name, public)
+values ('meavox-images', 'meavox-images', true)
+on conflict (id) do update set public = true;
+
+alter table public.menu_items drop constraint if exists menu_items_image_source_check;
+alter table public.menu_items add constraint menu_items_image_source_check
+  check (image_source in ('ai', 'owner', 'community'));
+
+-- Meavox 3/3: accounts, points ledger, and RLS lockdown (safe to re-run)
+
+-- ===== profiles =====
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text,
+  city text,
+  state text,
+  country text not null default 'US',
+  created_at timestamptz not null default now()
+);
+alter table public.profiles enable row level security;
+grant select, insert, update on public.profiles to authenticated;
+
+drop policy if exists "profiles: read own" on public.profiles;
+create policy "profiles: read own" on public.profiles
+  for select to authenticated using (id = auth.uid());
+drop policy if exists "profiles: insert own" on public.profiles;
+create policy "profiles: insert own" on public.profiles
+  for insert to authenticated with check (id = auth.uid());
+drop policy if exists "profiles: update own" on public.profiles;
+create policy "profiles: update own" on public.profiles
+  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+-- Create a profile automatically when someone signs up.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+begin
+  insert into public.profiles (id, display_name)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''), split_part(new.email, '@', 1))
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$fn$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Profiles for people who signed up before this migration.
+insert into public.profiles (id, display_name)
+select id, split_part(email, '@', 1) from auth.users
+on conflict (id) do nothing;
+
+-- ===== points_ledger =====
+create table if not exists public.points_ledger (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  action text not null check (action in ('menu_import', 'real_photo', 'item_edit', 'accessibility_note')),
+  points integer not null,
+  city text,
+  state text,
+  country text not null default 'US',
+  created_at timestamptz not null default now(),
+  -- Point values are fixed per action, so a user can't write themselves arbitrary points.
+  constraint points_match_action check (
+    (action = 'menu_import' and points = 100) or
+    (action = 'real_photo' and points = 25) or
+    (action = 'item_edit' and points = 10) or
+    (action = 'accessibility_note' and points = 10)
+  )
+);
+create index if not exists points_ledger_user_idx on public.points_ledger (user_id);
+create index if not exists points_ledger_city_idx on public.points_ledger (lower(city), lower(state));
+alter table public.points_ledger enable row level security;
+grant select, insert on public.points_ledger to authenticated;
+
+drop policy if exists "ledger: read own" on public.points_ledger;
+create policy "ledger: read own" on public.points_ledger
+  for select to authenticated using (user_id = auth.uid());
+drop policy if exists "ledger: insert own" on public.points_ledger;
+create policy "ledger: insert own" on public.points_ledger
+  for insert to authenticated with check (user_id = auth.uid());
+
+-- Top Contributors: totals only (display name, city, points), never raw ledger rows.
+-- Pass p_city (and optionally p_state) for a local board, or leave null for all-time.
+create or replace function public.leaderboard(
+  p_city text default null,
+  p_state text default null,
+  p_limit integer default 20
+)
+returns table (user_id uuid, display_name text, city text, state text, total_points bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select p.id,
+         coalesce(nullif(trim(p.display_name), ''), 'Diner'),
+         p.city,
+         p.state,
+         sum(l.points)::bigint as total_points
+  from public.points_ledger l
+  join public.profiles p on p.id = l.user_id
+  where (p_city is null or lower(l.city) = lower(p_city))
+    and (p_state is null or lower(l.state) = lower(p_state))
+  group by p.id, p.display_name, p.city, p.state
+  order by total_points desc, p.display_name
+  limit least(greatest(coalesce(p_limit, 20), 1), 50)
+$fn$;
+grant execute on function public.leaderboard(text, text, integer) to anon, authenticated;
+
+-- ===== RLS lockdown: reading is public, writing needs a signed-in user =====
+revoke insert, update, delete on public.restaurants from anon;
+revoke insert, update, delete on public.menu_items from anon;
+grant select on public.restaurants, public.menu_items to anon, authenticated;
+grant insert, update on public.restaurants, public.menu_items to authenticated;
+
+-- Remove the open testing policies from earlier steps.
+drop policy if exists "anon can read restaurants" on public.restaurants;
+drop policy if exists "anon can insert restaurants" on public.restaurants;
+drop policy if exists "anon can read menu_items" on public.menu_items;
+drop policy if exists "anon can insert menu_items" on public.menu_items;
+drop policy if exists "anon can update menu_items" on public.menu_items;
+
+drop policy if exists "public can read restaurants" on public.restaurants;
+create policy "public can read restaurants" on public.restaurants
+  for select to anon, authenticated using (true);
+drop policy if exists "signed-in can insert restaurants" on public.restaurants;
+create policy "signed-in can insert restaurants" on public.restaurants
+  for insert to authenticated with check (true);
+drop policy if exists "signed-in can update restaurants" on public.restaurants;
+create policy "signed-in can update restaurants" on public.restaurants
+  for update to authenticated using (true) with check (true);
+
+drop policy if exists "public can read menu_items" on public.menu_items;
+create policy "public can read menu_items" on public.menu_items
+  for select to anon, authenticated using (true);
+drop policy if exists "signed-in can insert menu_items" on public.menu_items;
+create policy "signed-in can insert menu_items" on public.menu_items
+  for insert to authenticated with check (true);
+drop policy if exists "signed-in can update menu_items" on public.menu_items;
+create policy "signed-in can update menu_items" on public.menu_items
+  for update to authenticated using (true) with check (true);
+
+-- Photo storage: public read, signed-in upload.
+drop policy if exists "anon can read meavox-images" on storage.objects;
+drop policy if exists "anon can upload meavox-images" on storage.objects;
+drop policy if exists "public can read meavox-images" on storage.objects;
+create policy "public can read meavox-images" on storage.objects
+  for select to anon, authenticated using (bucket_id = 'meavox-images');
+drop policy if exists "signed-in can upload meavox-images" on storage.objects;
+create policy "signed-in can upload meavox-images" on storage.objects
+  for insert to authenticated with check (bucket_id = 'meavox-images');

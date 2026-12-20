@@ -3,33 +3,53 @@
 import { useRef, useState } from "react";
 import { Camera, Loader2, Sparkles } from "lucide-react";
 import SqlHelp from "./SqlHelp";
+import SignInPrompt from "./SignInPrompt";
+import { authHeader, useAuth } from "@/lib/auth";
 import { downscaleImage } from "@/lib/image";
 import { DbError, replaceItemPhoto } from "@/lib/menuDb";
-import { IMAGES_SQL } from "@/lib/setupSql";
 import type { MenuItem } from "@/lib/types";
 
 /** For an item with no photo: generate one AI photo for just this item, or upload a real one. */
 export default function PhotoActions({
   item,
   onSaved,
+  onEarned,
 }: {
   item: MenuItem;
   onSaved: (updated: MenuItem) => void;
+  onEarned?: (points: number) => void;
 }) {
+  const { user, loading } = useAuth();
+  const [needSignIn, setNeedSignIn] = useState(false);
   const [busy, setBusy] = useState<"ai" | "real" | null>(null);
   const [error, setError] = useState<{ message: string; sql: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  /** Signed-out visitors get a gentle prompt instead of the action. */
+  function guard(): boolean {
+    if (loading) return false;
+    if (!user) {
+      setNeedSignIn(true);
+      return false;
+    }
+    return true;
+  }
+
   async function generate() {
+    if (!guard()) return;
     setBusy("ai");
     setError(null);
     try {
       const res = await fetch("/api/generate-item-image", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(await authHeader()) },
         body: JSON.stringify({ itemId: item.id }),
       });
       const body = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        setNeedSignIn(true);
+        return;
+      }
       if (!res.ok || !body.imageUrl) {
         setError({
           message: body.error || "Couldn't generate a photo.",
@@ -51,7 +71,8 @@ export default function PhotoActions({
     setError(null);
     try {
       if (!file.type.startsWith("image/")) throw new Error("Choose a photo (JPG, PNG, or similar).");
-      const url = await replaceItemPhoto(item.id, await downscaleImage(file, 1200, 0.85));
+      const { url, points } = await replaceItemPhoto(item.id, await downscaleImage(file, 1200, 0.85), item.image_source);
+      if (points > 0) onEarned?.(points);
       onSaved({ ...item, image_url: url, image_source: "community" });
     } catch (e) {
       const code = e instanceof DbError ? e.code : undefined;
@@ -81,16 +102,17 @@ export default function PhotoActions({
         <button
           type="button"
           disabled={busy !== null}
-          onClick={() => fileRef.current?.click()}
+          onClick={() => guard() && fileRef.current?.click()}
           className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-navy px-2 text-base font-extrabold text-navy disabled:opacity-70"
         >
           {busy === "real" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Camera className="h-5 w-5" aria-hidden />}
           {busy === "real" ? "Uploading…" : "Upload Real Photo"}
         </button>
       </div>
+      {needSignIn && <SignInPrompt message="Sign in to add a photo. Real photos earn 25 points; AI photos are free to generate." />}
       {error &&
         (error.sql ? (
-          <SqlHelp message={error.message} sql={IMAGES_SQL} />
+          <SqlHelp message={error.message} />
         ) : (
           <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-950">{error.message}</p>
         ))}

@@ -3,6 +3,7 @@ import { MAX_PAGES } from "@/lib/parsedMenu";
 import { ParseError, parseMenuWithGemini, type MenuInput } from "@/lib/geminiParse";
 import { PageError, extractMenuText, fetchMenuPage, parseMenuUrl } from "@/lib/fetchMenuPage";
 import { DEMO_ITEMS, DEMO_RESTAURANT } from "@/lib/demoMenu";
+import { requireUser } from "@/lib/serverAuth";
 
 export const maxDuration = 60; // seconds; fetching + vision parsing can take a while
 
@@ -100,6 +101,7 @@ async function handlePhotos(request: Request) {
  * With no AI_API_KEY it returns a canned demo menu (`stub: true`). The key stays server-side.
  */
 export async function POST(request: Request) {
+  if (!(await requireUser(request))) return fail("Please sign in to scan a menu.", 401);
   const type = request.headers.get("content-type") ?? "";
   return type.includes("application/json") ? handleUrl(request) : handlePhotos(request);
 }

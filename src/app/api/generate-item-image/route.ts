@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { requireUser } from "@/lib/serverAuth";
 import { ImageError, generateFoodImage } from "@/lib/geminiImage";
 
 export const maxDuration = 60;
@@ -21,6 +22,9 @@ function liveKey(): string | null {
  * Returns { imageUrl, reused }. An item that already has a photo is never regenerated.
  */
 export async function POST(request: Request) {
+  const signedIn = await requireUser(request);
+  if (!signedIn) return fail("Please sign in to generate photos.", 401);
+
   const body = await request.json().catch(() => null);
   const itemId = typeof body?.itemId === "string" ? body.itemId : "";
   if (!UUID.test(itemId)) return fail("Missing or invalid menu item id.", 400);
@@ -28,11 +32,12 @@ export async function POST(request: Request) {
   const apiKey = liveKey();
   if (!apiKey) return fail("AI_API_KEY isn't set in .env.local, so photos can't be generated yet.", 503);
 
+  // Acts as the signed-in user, so row-level security applies. An optional server-only
+  // service-role key (already gated by the sign-in check above) bypasses RLS instead.
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  // Optional service-role key (server only) bypasses RLS; otherwise we use the anon key.
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key || key === "your_anon_key_here") return fail("Supabase isn't configured.", 503);
-  const db = createClient(url, key, { auth: { persistSession: false } });
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const db =
+    serviceKey && url ? createClient(url, serviceKey, { auth: { persistSession: false } }) : signedIn.db;
 
   const { data: item, error: readErr } = await db
     .from("menu_items")

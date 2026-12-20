@@ -5,6 +5,8 @@ import { X, Minus, Plus, Pencil } from "lucide-react";
 import { FoodImage, SourceBadge } from "./MenuCard";
 import ItemEditor from "./ItemEditor";
 import PhotoActions from "./PhotoActions";
+import SignInPrompt from "./SignInPrompt";
+import { useAuth } from "@/lib/auth";
 import { formatPrice } from "@/lib/sampleMenu";
 import type { DietaryTag, MenuItem } from "@/lib/types";
 
@@ -35,7 +37,10 @@ export default function ItemDetail({
   onSaved?: (updated: MenuItem) => void;
   categories?: string[];
 }) {
+  const { user, loading } = useAuth();
   const [editing, setEditing] = useState(false);
+  const [needSignIn, setNeedSignIn] = useState(false);
+  const [earned, setEarned] = useState(0);
   const [qty, setQty] = useState(1);
   const [sizeIndex, setSizeIndex] = useState(item.sizes ? item.sizes.length - 1 : 0);
 
@@ -76,7 +81,13 @@ export default function ItemDetail({
 
       <div className="mx-auto w-full max-w-md flex-1 overflow-y-auto px-4 py-5">
         {editing && onSaved ? (
-          <ItemEditor item={item} categories={categories} onSaved={onSaved} onCancel={() => setEditing(false)} />
+          <ItemEditor
+            item={item}
+            categories={categories}
+            onSaved={onSaved}
+            onCancel={() => setEditing(false)}
+            onEarned={(p) => setEarned((n) => n + p)}
+          />
         ) : (
         <>
         <div className="flex items-start justify-between gap-3">
@@ -116,17 +127,34 @@ export default function ItemDetail({
           </div>
         )}
 
-        {onSaved && !item.image_url && <PhotoActions item={item} onSaved={onSaved} />}
+        {earned > 0 && (
+          <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-base font-bold text-green-900">
+            Thank you! You earned +{earned} pts.
+          </p>
+        )}
+
+        {onSaved && !item.image_url && (
+          <PhotoActions item={item} onSaved={onSaved} onEarned={(p) => setEarned((n) => n + p)} />
+        )}
 
         {onSaved && (
           <button
             type="button"
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              if (loading) return;
+              if (!user) return setNeedSignIn(true);
+              setEditing(true);
+            }}
             className="mt-8 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/50 underline underline-offset-2"
           >
             <Pencil className="h-4 w-4" aria-hidden />
             Edit item / Replace photo
           </button>
+        )}
+        {needSignIn && !user && (
+          <div className="mt-4">
+            <SignInPrompt message="Sign in to edit this item or add a photo. Fixes earn 10 points; real photos earn 25." />
+          </div>
         )}
         </>
         )}

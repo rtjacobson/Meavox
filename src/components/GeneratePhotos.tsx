@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { ImagePlus, Loader2 } from "lucide-react";
 import SqlHelp from "./SqlHelp";
-import { IMAGES_SQL } from "@/lib/setupSql";
+import SignInPrompt from "./SignInPrompt";
+import { authHeader, useAuth } from "@/lib/auth";
 import type { MenuItem } from "@/lib/types";
 
 const BATCH_SIZE = 3; // items per batch (each one is generated one at a time)
@@ -25,6 +26,8 @@ export default function GeneratePhotos({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(0);
   const [problem, setProblem] = useState<Problem>(null);
+  const { user, loading } = useAuth();
+  const [needSignIn, setNeedSignIn] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const running = useRef(false);
 
@@ -46,7 +49,7 @@ export default function GeneratePhotos({
       try {
         const res = await fetch("/api/generate-item-image", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...(await authHeader()) },
           body: JSON.stringify({ itemId: queue[n] }),
         });
         const body = await res.json().catch(() => ({}));
@@ -57,6 +60,10 @@ export default function GeneratePhotos({
           if (body.code === "rls-storage" || body.code === "rls-update") {
             setProblem({ message, sql: true });
             break; // every remaining item would fail the same way
+          }
+          if (res.status === 401) {
+            setNeedSignIn(true);
+            break;
           }
           if (res.status === 429 || res.status === 402 || res.status === 503 || (res.status === 502 && /key/i.test(message))) {
             setProblem({ message, sql: false });
@@ -99,7 +106,11 @@ export default function GeneratePhotos({
       {missing.length > 0 && !confirming && (
         <button
           type="button"
-          onClick={() => setConfirming(true)}
+          onClick={() => {
+            if (loading) return;
+            if (!user) return setNeedSignIn(true);
+            setConfirming(true);
+          }}
           disabled={!!progress}
           className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-navy bg-white px-4 text-lg font-extrabold text-navy disabled:opacity-80"
         >
@@ -118,12 +129,13 @@ export default function GeneratePhotos({
           )}
         </button>
       )}
+      {needSignIn && <SignInPrompt message="Sign in to generate photos." />}
       {failed > 0 && !progress && (
         <p className="text-sm font-semibold text-red-800">
           {failed} {failed === 1 ? "photo" : "photos"} couldn&apos;t be generated. Tap the button to retry.
         </p>
       )}
-      {problem && (problem.sql ? <SqlHelp message={problem.message} sql={IMAGES_SQL} /> : (
+      {problem && (problem.sql ? <SqlHelp message={problem.message} /> : (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-950">{problem.message}</p>
       ))}
     </div>

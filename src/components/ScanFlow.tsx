@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Link2, Loader2, Plus, Sparkles, X, AlertCircle } from "lucide-react";
 import ReviewEditor from "./ReviewEditor";
 import { downscaleImage } from "@/lib/image";
+import { authHeader } from "@/lib/auth";
 import { MAX_PAGES, type ParseMenuResponse } from "@/lib/parsedMenu";
 
 interface Photo {
@@ -92,7 +93,7 @@ export default function ScanFlow() {
       for (const [i, p] of photos.entries()) {
         form.append("images", await downscaleImage(p.file), `page-${i + 1}.jpg`);
       }
-      return fetch("/api/parse-menu", { method: "POST", body: form });
+      return fetch("/api/parse-menu", { method: "POST", headers: await authHeader(), body: form });
     });
 
   function importLink() {
@@ -101,10 +102,10 @@ export default function ScanFlow() {
       setError("Enter a full web address, like restaurant.com/menu.");
       return;
     }
-    runParse(() =>
+    runParse(async () =>
       fetch("/api/parse-menu", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(await authHeader()) },
         body: JSON.stringify({ url }),
       }),
     );
