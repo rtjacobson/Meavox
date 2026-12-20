@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
 import SqlHelp from "./SqlHelp";
-import { downscaleImage } from "@/lib/image";
+import { compressImage } from "@/lib/compressImage";
 import { DbError, replaceItemPhoto, updateMenuItem } from "@/lib/menuDb";
 import { DIETARY_TAGS } from "@/lib/dietary";
 import type { DietaryTag, MenuItem } from "@/lib/types";
@@ -51,8 +51,7 @@ export default function ItemEditor({
     setError(null);
     setNotice(null);
     try {
-      if (!file.type.startsWith("image/")) throw new Error("Choose a photo (JPG, PNG, or similar).");
-      const blob = await downscaleImage(file, 1200, 0.85);
+      const blob = await compressImage(file, "dish");
       const { url, points } = await replaceItemPhoto(item.id, blob, current.image_source);
       const next = { ...current, image_url: url, image_source: "community" as const };
       setCurrent(next);

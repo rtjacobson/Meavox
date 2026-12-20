@@ -5,7 +5,7 @@ import { Camera, Loader2, Sparkles } from "lucide-react";
 import SqlHelp from "./SqlHelp";
 import SignInPrompt from "./SignInPrompt";
 import { authHeader, useAuth } from "@/lib/auth";
-import { downscaleImage } from "@/lib/image";
+import { compressImage } from "@/lib/compressImage";
 import { DbError, replaceItemPhoto } from "@/lib/menuDb";
 import type { MenuItem } from "@/lib/types";
 
@@ -70,8 +70,7 @@ export default function PhotoActions({
     setBusy("real");
     setError(null);
     try {
-      if (!file.type.startsWith("image/")) throw new Error("Choose a photo (JPG, PNG, or similar).");
-      const { url, points } = await replaceItemPhoto(item.id, await downscaleImage(file, 1200, 0.85), item.image_source);
+      const { url, points } = await replaceItemPhoto(item.id, await compressImage(file, "dish"), item.image_source);
       if (points > 0) onEarned?.(points);
       onSaved({ ...item, image_url: url, image_source: "community" });
     } catch (e) {

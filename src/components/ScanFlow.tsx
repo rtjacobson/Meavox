@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Link2, Loader2, Plus, Sparkles, X, AlertCircle } from "lucide-react";
 import ReviewEditor from "./ReviewEditor";
-import { downscaleImage } from "@/lib/image";
+import { compressImage, validateImageFile } from "@/lib/compressImage";
 import { authHeader } from "@/lib/auth";
 import { getBrowserPosition, type Coords } from "@/lib/geo";
 import { MAX_PAGES, type ParseMenuResponse } from "@/lib/parsedMenu";
@@ -60,9 +60,17 @@ export default function ScanFlow() {
 
   function addFiles(list: FileList | null) {
     if (!list) return;
-    const images = [...list].filter((f) => f.type.startsWith("image/"));
-    setError(null);
-    if (images.length < list.length) setError("Only image files can be added.");
+    const images: File[] = [];
+    let problem: string | null = null;
+    for (const f of list) {
+      try {
+        validateImageFile(f);
+        images.push(f);
+      } catch (e) {
+        problem = e instanceof Error ? e.message : "Only image files can be added.";
+      }
+    }
+    setError(problem);
     setPhotos((prev) => {
       const room = MAX_PAGES - prev.length;
       if (images.length > room) setError(`You can add up to ${MAX_PAGES} pages.`);
@@ -102,7 +110,8 @@ export default function ScanFlow() {
     runParse(async () => {
       const form = new FormData();
       for (const [i, p] of photos.entries()) {
-        form.append("images", await downscaleImage(p.file), `page-${i + 1}.jpg`);
+        const blob = await compressImage(p.file, "menu");
+        form.append("images", blob, `page-${i + 1}.${blob.type === "image/webp" ? "webp" : "jpg"}`);
       }
       return fetch("/api/parse-menu", { method: "POST", headers: await authHeader(), body: form });
     });
