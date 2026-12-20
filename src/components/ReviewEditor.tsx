@@ -496,7 +496,7 @@ export default function ReviewEditor({
 
       {/* Pinned publish bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-navy/10 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="mx-auto max-w-md">
+        <div className="mx-auto max-w-md md:max-w-2xl">
           {submitted && (nameMissing || invalidCount > 0 || items.length === 0) && (
             <p role="alert" className="mb-2 text-center text-sm font-bold text-red-700">
               {items.length === 0

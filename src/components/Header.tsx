@@ -4,7 +4,7 @@ import AuthNav from "./AuthNav";
 export default function Header() {
   return (
     <header className="sticky top-0 z-30 bg-navy shadow-md">
-      <div className="mx-auto flex h-16 w-full max-w-md items-center px-4">
+      <div className="mx-auto flex h-16 w-full max-w-md md:max-w-2xl items-center px-4">
         <Link href="/" className="flex items-center gap-3 rounded-md" aria-label="Meavox home">
           {/* The logo file is a padded square (emblem on top, wordmark below);
               this tile crops to just the emblem so it stays sharp at header size. */}

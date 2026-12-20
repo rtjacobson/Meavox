@@ -38,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-white">
         <AuthProvider>
           <Header />
-          <main className="mx-auto w-full max-w-md flex-1 px-4 pb-8 pt-4">
+          <main className="mx-auto w-full max-w-md flex-1 px-4 pb-8 pt-4 md:max-w-2xl">
             {children}
           </main>
           <Footer />

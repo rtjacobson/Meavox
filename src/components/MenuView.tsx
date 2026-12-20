@@ -142,7 +142,7 @@ export default function MenuView({
 
       {/* Pinned Show Server button */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-navy/10 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="mx-auto max-w-md">
+        <div className="mx-auto max-w-md md:max-w-2xl">
           <button
             type="button"
             onClick={() => setShowServer(true)}

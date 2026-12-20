@@ -55,24 +55,27 @@ export default function ItemDetail({
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
-      className="fixed inset-0 z-50 flex flex-col bg-white"
+      className="fixed inset-0 z-50 bg-white md:flex md:items-center md:justify-center md:bg-navy/60 md:p-6"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
     >
+      <div className="relative mx-auto flex h-full w-full flex-col overflow-hidden bg-white md:h-auto md:max-h-[90vh] md:max-w-lg md:rounded-2xl md:shadow-2xl">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close details"
+        className="absolute right-3 top-3 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-navy text-white shadow-lg"
+      >
+        <X className="h-7 w-7" aria-hidden />
+      </button>
+      <div className="flex-1 overflow-y-auto">
       <div className="relative">
-        <FoodImage item={item} className="aspect-[4/3] w-full" />
+        <FoodImage item={item} className="aspect-[4/3] w-full max-h-[50vh] object-cover md:max-h-[55vh]" />
         <div className="absolute left-3 top-3">
           <SourceBadge source={item.image_source} />
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close details"
-          className="absolute right-3 top-3 flex h-12 w-12 items-center justify-center rounded-full bg-navy text-white shadow-lg"
-        >
-          <X className="h-7 w-7" aria-hidden />
-        </button>
       </div>
 
-      <div className="mx-auto w-full max-w-md flex-1 overflow-y-auto px-4 py-5">
+      <div className="mx-auto w-full max-w-md px-4 py-5">
         {editing && onSaved ? (
           <ItemEditor
             item={item}
@@ -157,6 +160,7 @@ export default function ItemDetail({
         </>
         )}
       </div>
+      </div>
 
       {!editing && (
       <div className="border-t border-navy/10 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -191,6 +195,7 @@ export default function ItemDetail({
         </div>
       </div>
       )}
+      </div>
     </div>
   );
 }
