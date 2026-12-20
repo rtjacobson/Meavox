@@ -127,7 +127,7 @@ export async function loadRestaurantMenu(id: string): Promise<{
       description: typeof m.description === "string" ? m.description : "",
       price: Number(m.price ?? 0),
       tags,
-      image_source: m.image_source === "owner" ? "owner" : "ai",
+      image_source: m.image_source === "owner" || m.image_source === "community" ? m.image_source : "ai",
       image_url: typeof m.image_url === "string" && m.image_url ? m.image_url : null,
       category,
       isDrink: /drink|beverage/i.test(category),
@@ -142,4 +142,56 @@ export async function loadRestaurantMenu(id: string): Promise<{
     },
     items,
   };
+}
+
+const IMAGE_BUCKET = "meavox-images";
+
+export interface ItemEdits {
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  tags: DietaryTag[];
+}
+
+/** Save edited text fields. Throws if RLS blocked it (zero rows updated). */
+export async function updateMenuItem(id: string, e: ItemEdits): Promise<void> {
+  const { data, error } = await client()
+    .from("menu_items")
+    .update({
+      name: e.name.trim(),
+      description: e.description.trim() || null,
+      price: e.price,
+      category: e.category.trim() || null,
+      dietary_tags: e.tags,
+    })
+    .eq("id", id)
+    .select("id");
+  if (error) fail(error);
+  if (!data || data.length === 0) {
+    throw new DbError("Supabase blocked saving the changes (no row was updated).", "rls-update");
+  }
+}
+
+/** Upload a real photo and point the item at it (image_source = 'community'). Returns the public URL. */
+export async function replaceItemPhoto(id: string, photo: Blob): Promise<string> {
+  const db = client();
+  const ext = photo.type.includes("png") ? "png" : photo.type.includes("webp") ? "webp" : "jpg";
+  // Unique path per upload: replacing needs only INSERT on storage, never UPDATE/upsert.
+  const path = `items/${id}-${Date.now()}.${ext}`;
+  const { error: upErr } = await db.storage
+    .from(IMAGE_BUCKET)
+    .upload(path, photo, { contentType: photo.type || "image/jpeg", upsert: false });
+  if (upErr) throw new DbError(`Supabase Storage said: ${upErr.message}`, "rls-storage");
+  const url = db.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+  const { data, error } = await db
+    .from("menu_items")
+    .update({ image_url: url, image_source: "community" })
+    .eq("id", id)
+    .select("id");
+  if (error) fail(error);
+  if (!data || data.length === 0) {
+    throw new DbError("Supabase blocked saving the photo URL (no row was updated).", "rls-update");
+  }
+  return url;
 }

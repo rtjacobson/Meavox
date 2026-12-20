@@ -60,5 +60,18 @@ export default function RestaurantMenu({ id }: { id: string }) {
       </div>
     );
   }
-  return <MenuView restaurant={state.restaurant} items={state.items} />;
+  const setUpdated = (u: MenuItem) =>
+    setState((prev) =>
+      prev.kind === "ready" ? { ...prev, items: prev.items.map((i) => (i.id === u.id ? u : i)) } : prev,
+    );
+  const setImage = (itemId: string, url: string) =>
+    setState((prev) =>
+      prev.kind === "ready"
+        ? {
+            ...prev,
+            items: prev.items.map((i) => (i.id === itemId ? { ...i, image_url: url, image_source: "ai" } : i)),
+          }
+        : prev,
+    );
+  return <MenuView restaurant={state.restaurant} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />;
 }

@@ -1,0 +1,81 @@
+import { createClient } from "@supabase/supabase-js";
+import { ImageError, generateFoodImage } from "@/lib/geminiImage";
+
+export const maxDuration = 60;
+
+const BUCKET = "meavox-images";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `code` tells the client which SQL help to show. */
+const fail = (error: string, status: number, code?: "rls-storage" | "rls-update" | "db") =>
+  Response.json({ error, code }, { status });
+
+function liveKey(): string | null {
+  const k = process.env.AI_API_KEY?.trim();
+  return k && !/^your_.*_here$/.test(k) ? k : null;
+}
+
+/**
+ * POST { itemId } — generate ONE photo for a menu item (once), store it in the public
+ * `meavox-images` bucket, and save the URL to menu_items.image_url (image_source = 'ai').
+ * Returns { imageUrl, reused }. An item that already has a photo is never regenerated.
+ */
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  const itemId = typeof body?.itemId === "string" ? body.itemId : "";
+  if (!UUID.test(itemId)) return fail("Missing or invalid menu item id.", 400);
+
+  const apiKey = liveKey();
+  if (!apiKey) return fail("AI_API_KEY isn't set in .env.local, so photos can't be generated yet.", 503);
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  // Optional service-role key (server only) bypasses RLS; otherwise we use the anon key.
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key || key === "your_anon_key_here") return fail("Supabase isn't configured.", 503);
+  const db = createClient(url, key, { auth: { persistSession: false } });
+
+  const { data: item, error: readErr } = await db
+    .from("menu_items")
+    .select("id, name, description, image_url")
+    .eq("id", itemId)
+    .maybeSingle();
+  if (readErr) return fail(readErr.message, 500, "db");
+  if (!item) return fail("That menu item doesn't exist.", 404);
+  if (item.image_url) return Response.json({ imageUrl: item.image_url, reused: true });
+
+  let image;
+  try {
+    image = await generateFoodImage(apiKey, String(item.name), String(item.description ?? ""));
+  } catch (e) {
+    if (e instanceof ImageError) return fail(e.message, e.status);
+    console.error("generate-item-image failed:", e instanceof Error ? e.message : "unknown error");
+    return fail("Something went wrong generating that photo.", 500);
+  }
+
+  const ext = image.mimeType.includes("jpeg") ? "jpg" : image.mimeType.includes("webp") ? "webp" : "png";
+  const path = `items/${itemId}.${ext}`;
+  const { error: upErr } = await db.storage
+    .from(BUCKET)
+    .upload(path, image.data, { contentType: image.mimeType, upsert: false });
+  // "Already exists" just means an earlier attempt uploaded but didn't save the URL — reuse it.
+  const duplicate = upErr && /already exists|duplicate/i.test(upErr.message);
+  if (upErr && !duplicate) {
+    console.error("generate-item-image upload failed:", upErr.message);
+    return fail(`Supabase Storage said: ${upErr.message}`, 500, "rls-storage");
+  }
+
+  const imageUrl = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+
+  // RLS-blocked updates return no error but zero rows, so ask for the row back.
+  const { data: updated, error: updErr } = await db
+    .from("menu_items")
+    .update({ image_url: imageUrl, image_source: "ai" })
+    .eq("id", itemId)
+    .select("id");
+  if (updErr) return fail(`Supabase said: ${updErr.message}`, 500, "rls-update");
+  if (!updated || updated.length === 0) {
+    return fail("Supabase blocked saving the photo URL (no row was updated).", 500, "rls-update");
+  }
+
+  return Response.json({ imageUrl, reused: false });
+}

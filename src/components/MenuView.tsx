@@ -5,6 +5,7 @@ import { Megaphone, Check } from "lucide-react";
 import MenuCard from "./MenuCard";
 import ItemDetail from "./ItemDetail";
 import ShowServer from "./ShowServer";
+import GeneratePhotos from "./GeneratePhotos";
 import type { MenuItem, OrderLine } from "@/lib/types";
 
 const DEBOUNCE_MS = 400;
@@ -13,9 +14,14 @@ const TOAST_MS = 1800;
 export default function MenuView({
   restaurant,
   items,
+  onItemImage,
+  onItemUpdate,
 }: {
   restaurant: { name: string; address: string };
   items: MenuItem[];
+  onItemImage?: (id: string, url: string) => void;
+  /** Set for saved menus: lets the detail view edit an item and replace its photo. */
+  onItemUpdate?: (updated: MenuItem) => void;
 }) {
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [showServer, setShowServer] = useState(false);
@@ -70,6 +76,8 @@ export default function MenuView({
         </p>
       </div>
 
+      {onItemImage && <GeneratePhotos items={items} onImage={onItemImage} />}
+
       {categories.map((cat) => (
         <section key={cat} className="flex flex-col gap-3">
           <h2 className="text-lg font-bold uppercase tracking-wide text-navy/70">{cat}</h2>
@@ -123,6 +131,15 @@ export default function MenuView({
       {detail && (
         <ItemDetail
           item={detail}
+          categories={categories}
+          onSaved={
+            onItemUpdate
+              ? (u) => {
+                  setDetail(u);
+                  onItemUpdate(u);
+                }
+              : undefined
+          }
           onClose={() => setDetail(null)}
           onAdd={(qty, sizeIndex) => {
             add(detail, qty, sizeIndex);

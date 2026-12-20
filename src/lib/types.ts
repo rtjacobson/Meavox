@@ -1,6 +1,6 @@
 ﻿export type DietaryTag = "GF" | "V" | "VG" | "Spicy";
 
-export type ImageSource = "ai" | "owner";
+export type ImageSource = "ai" | "owner" | "community";
 
 export interface MenuItem {
   id: string;

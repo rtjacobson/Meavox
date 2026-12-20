@@ -5,12 +5,12 @@ import { AlertCircle, Check, Copy, ExternalLink } from "lucide-react";
 import { SETUP_SQL, SQL_EDITOR_URL } from "@/lib/setupSql";
 
 /** Shown when Supabase rejects a read/insert (usually missing RLS policies or columns). */
-export default function SqlHelp({ message }: { message: string }) {
+export default function SqlHelp({ message, sql = SETUP_SQL }: { message: string; sql?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(SETUP_SQL);
+      await navigator.clipboard.writeText(sql);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -47,7 +47,7 @@ export default function SqlHelp({ message }: { message: string }) {
         {copied ? "Copied!" : "Copy SQL"}
       </button>
       <pre className="mt-3 max-h-64 overflow-auto rounded-xl bg-navy p-3 text-xs leading-relaxed text-white">
-        {SETUP_SQL}
+        {sql}
       </pre>
     </div>
   );

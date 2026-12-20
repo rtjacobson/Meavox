@@ -66,3 +66,35 @@ create policy "anon can insert menu_items" on public.menu_items
 `;
 
 export const SQL_EDITOR_URL = "https://supabase.com/dashboard/project/mpqkjdtfkopiibrsbamo/sql/new";
+
+/**
+ * Step 3: SQL for AI photos. Creates the public `meavox-images` bucket, lets anon upload
+ * to it, and lets anon update menu_items (so image_url can be saved).
+ * TESTING ONLY — replace with authenticated policies (or use a service-role key on the
+ * server) once accounts exist.
+ */
+export const IMAGES_SQL = `-- Meavox Step 3: photo bucket, anon upload/update, and the community image_source (safe to re-run)
+
+insert into storage.buckets (id, name, public)
+values ('meavox-images', 'meavox-images', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "anon can read meavox-images" on storage.objects;
+create policy "anon can read meavox-images" on storage.objects
+  for select to anon using (bucket_id = 'meavox-images');
+
+drop policy if exists "anon can upload meavox-images" on storage.objects;
+create policy "anon can upload meavox-images" on storage.objects
+  for insert to anon with check (bucket_id = 'meavox-images');
+
+grant select, update on public.menu_items to anon;
+
+-- Allow image_source = 'community' (real photos uploaded by diners).
+alter table public.menu_items drop constraint if exists menu_items_image_source_check;
+alter table public.menu_items add constraint menu_items_image_source_check
+  check (image_source in ('ai', 'owner', 'community'));
+
+drop policy if exists "anon can update menu_items" on public.menu_items;
+create policy "anon can update menu_items" on public.menu_items
+  for update to anon using (true) with check (true);
+`;

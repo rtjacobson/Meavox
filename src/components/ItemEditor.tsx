@@ -1,0 +1,193 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Camera, Loader2 } from "lucide-react";
+import SqlHelp from "./SqlHelp";
+import { downscaleImage } from "@/lib/image";
+import { DbError, replaceItemPhoto, updateMenuItem } from "@/lib/menuDb";
+import { IMAGES_SQL } from "@/lib/setupSql";
+import type { DietaryTag, MenuItem } from "@/lib/types";
+
+const ALL_TAGS: { tag: DietaryTag; label: string }[] = [
+  { tag: "GF", label: "GF · Gluten-free" },
+  { tag: "V", label: "V · Vegetarian" },
+  { tag: "VG", label: "VG · Vegan" },
+  { tag: "Spicy", label: "Spicy" },
+];
+
+const field = "mt-1 min-h-12 w-full rounded-xl border-2 border-navy/20 bg-white px-3 text-lg text-navy";
+
+/** Edit form + real-photo upload, shown inside the item detail view. */
+export default function ItemEditor({
+  item,
+  categories,
+  onSaved,
+  onCancel,
+}: {
+  item: MenuItem;
+  categories: string[];
+  onSaved: (updated: MenuItem) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(item.name);
+  const [description, setDescription] = useState(item.description);
+  const [price, setPrice] = useState(String(item.price));
+  const [category, setCategory] = useState(item.category);
+  const [tags, setTags] = useState<DietaryTag[]>(item.tags);
+  const [busy, setBusy] = useState<"save" | "photo" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [needsSql, setNeedsSql] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [current, setCurrent] = useState(item); // reflects a photo uploaded during this edit
+
+  function fail(e: unknown) {
+    const err = e instanceof DbError ? e : null;
+    setNeedsSql(err?.code === "rls-update" || err?.code === "rls-storage" || err?.code === "23514");
+    setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  }
+
+  async function onPhoto(file: File | undefined) {
+    if (!file) return;
+    setBusy("photo");
+    setError(null);
+    setNotice(null);
+    try {
+      if (!file.type.startsWith("image/")) throw new Error("Choose a photo (JPG, PNG, or similar).");
+      const blob = await downscaleImage(file, 1200, 0.85);
+      const url = await replaceItemPhoto(item.id, blob);
+      const next = { ...current, image_url: url, image_source: "community" as const };
+      setCurrent(next);
+      onSaved(next);
+      setNotice("Real photo saved. Thanks!");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function save() {
+    const p = Number(price);
+    if (!name.trim()) return setError("The item needs a name.");
+    if (!Number.isFinite(p) || p < 0) return setError("Enter a price of 0 or more.");
+    setBusy("save");
+    setError(null);
+    setNotice(null);
+    try {
+      const edits = { name, description, price: Math.round(p * 100) / 100, category, tags };
+      await updateMenuItem(item.id, edits);
+      onSaved({
+        ...current,
+        name: edits.name.trim(),
+        description: edits.description.trim(),
+        price: edits.price,
+        category: edits.category.trim() || "Menu",
+        tags,
+      });
+      onCancel();
+    } catch (e) {
+      fail(e);
+      setBusy(null);
+    }
+  }
+
+  const toggle = (t: DietaryTag) => setTags((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h3 className="text-xl font-extrabold text-navy">Edit item</h3>
+
+      <div className="rounded-2xl border-2 border-dashed border-navy/25 p-3">
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => onPhoto(e.target.files?.[0])}
+        />
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() => fileRef.current?.click()}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-navy px-4 font-bold text-gold disabled:opacity-60"
+        >
+          {busy === "photo" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Camera className="h-5 w-5" aria-hidden />}
+          {busy === "photo" ? "Uploading…" : "Upload Real Photo"}
+          <span className="text-xs font-semibold text-gold/70">(+25 pts)</span>
+        </button>
+        <p className="mt-2 text-xs text-navy/60">Replaces the current picture right away.</p>
+      </div>
+
+      <label className="text-sm font-bold text-navy">
+        Name
+        <input className={field} value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="text-sm font-bold text-navy">
+        Description
+        <textarea className={`${field} py-2`} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-sm font-bold text-navy">
+          Price ($)
+          <input className={field} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+        </label>
+        <label className="text-sm font-bold text-navy">
+          Category
+          <input className={field} list="item-categories" value={category} onChange={(e) => setCategory(e.target.value)} />
+          <datalist id="item-categories">
+            {categories.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+
+      <fieldset>
+        <legend className="text-sm font-bold text-navy">Dietary tags</legend>
+        <div className="mt-1 flex flex-wrap gap-2">
+          {ALL_TAGS.map(({ tag, label }) => (
+            <button
+              key={tag}
+              type="button"
+              role="checkbox"
+              aria-checked={tags.includes(tag)}
+              onClick={() => toggle(tag)}
+              className={`min-h-11 rounded-xl border-2 px-3 text-sm font-bold ${
+                tags.includes(tag) ? "border-navy bg-navy text-gold" : "border-navy/20 text-navy"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      {notice && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-900">{notice}</p>}
+      {error && (needsSql ? <SqlHelp message={error} sql={IMAGES_SQL} /> : (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-950">{error}</p>
+      ))}
+
+      <div className="flex gap-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy !== null}
+          className="min-h-14 rounded-2xl border-2 border-navy/30 px-5 text-lg font-bold text-navy disabled:opacity-60"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={save}
+          disabled={busy !== null}
+          className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-navy px-3 text-lg font-extrabold text-gold disabled:opacity-60"
+        >
+          {busy === "save" && <Loader2 className="h-5 w-5 animate-spin" aria-hidden />}
+          Save Changes <span className="text-xs font-semibold text-gold/70">(+10 pts)</span>
+        </button>
+      </div>
+    </div>
+  );
+}

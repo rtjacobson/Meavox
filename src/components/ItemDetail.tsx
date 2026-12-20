@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Minus, Plus } from "lucide-react";
+import { X, Minus, Plus, Pencil } from "lucide-react";
 import { FoodImage, SourceBadge } from "./MenuCard";
+import ItemEditor from "./ItemEditor";
 import { formatPrice } from "@/lib/sampleMenu";
 import type { DietaryTag, MenuItem } from "@/lib/types";
 
@@ -23,11 +24,17 @@ export default function ItemDetail({
   item,
   onClose,
   onAdd,
+  onSaved,
+  categories = [],
 }: {
   item: MenuItem;
   onClose: () => void;
   onAdd: (qty: number, sizeIndex: number) => void;
+  /** Provided only for saved (database) items; enables "Edit item / Replace photo". */
+  onSaved?: (updated: MenuItem) => void;
+  categories?: string[];
 }) {
+  const [editing, setEditing] = useState(false);
   const [qty, setQty] = useState(1);
   const [sizeIndex, setSizeIndex] = useState(item.sizes ? item.sizes.length - 1 : 0);
 
@@ -67,6 +74,10 @@ export default function ItemDetail({
       </div>
 
       <div className="mx-auto w-full max-w-md flex-1 overflow-y-auto px-4 py-5">
+        {editing && onSaved ? (
+          <ItemEditor item={item} categories={categories} onSaved={onSaved} onCancel={() => setEditing(false)} />
+        ) : (
+        <>
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-3xl font-extrabold leading-tight text-navy">{item.name}</h2>
           <p className="shrink-0 rounded-xl bg-gold px-3 py-1 text-2xl font-extrabold text-navy">
@@ -103,8 +114,22 @@ export default function ItemDetail({
             ))}
           </div>
         )}
+
+        {onSaved && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="mt-8 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/50 underline underline-offset-2"
+          >
+            <Pencil className="h-4 w-4" aria-hidden />
+            Edit item / Replace photo
+          </button>
+        )}
+        </>
+        )}
       </div>
 
+      {!editing && (
       <div className="border-t border-navy/10 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-md items-center gap-3">
           <div className="flex items-center gap-1.5">
@@ -136,6 +161,7 @@ export default function ItemDetail({
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 }
