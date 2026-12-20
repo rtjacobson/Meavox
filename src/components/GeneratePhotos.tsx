@@ -26,13 +26,14 @@ export default function GeneratePhotos({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(0);
   const [problem, setProblem] = useState<Problem>(null);
-  const { user, loading } = useAuth();
+  const { user, loading, isAdmin } = useAuth();
   const [needSignIn, setNeedSignIn] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const running = useRef(false);
 
   const missing = items.filter((i) => !i.image_url);
-  if (missing.length === 0 && !progress) return null;
+  // Batch generation is admin-only so a tester can't burn through the AI image cap in one click.
+  if (!isAdmin || (missing.length === 0 && !progress)) return null;
 
   async function run() {
     if (running.current) return;

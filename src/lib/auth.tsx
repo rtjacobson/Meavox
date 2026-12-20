@@ -10,6 +10,8 @@ interface AuthState {
   loading: boolean;
   /** The signed-in user's profile display name (null while loading or if empty). */
   displayName: string | null;
+  /** True for admin accounts (profiles.is_admin). Only hides UI; the server and RLS enforce it. */
+  isAdmin: boolean;
   /** Lets the profile page update the name shown in the top bar right after saving. */
   setDisplayName: (name: string | null) => void;
   signOut: () => Promise<void>;
@@ -19,6 +21,7 @@ const AuthContext = createContext<AuthState>({
   user: null,
   loading: true,
   displayName: null,
+  isAdmin: false,
   setDisplayName: () => {},
   signOut: async () => {},
 });
@@ -26,7 +29,7 @@ const AuthContext = createContext<AuthState>({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(!!supabase);
-  const [named, setNamed] = useState<{ uid: string; name: string | null } | null>(null);
+  const [named, setNamed] = useState<{ uid: string; name: string | null; admin: boolean } | null>(null);
   const uid = user?.id;
 
   useEffect(() => {
@@ -51,27 +54,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !uid) return;
     let cancelled = false;
-    supabase
-      .from("profiles")
-      .select("display_name")
-      .eq("id", uid)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setNamed({ uid, name: data?.display_name?.trim() || null });
-      });
+    const db = supabase;
+    (async () => {
+      let res = await db.from("profiles").select("display_name,is_admin").eq("id", uid).maybeSingle();
+      // is_admin doesn't exist until the Step 6 SQL has run: fall back to just the name.
+      if (res.error) res = (await db.from("profiles").select("display_name").eq("id", uid).maybeSingle()) as typeof res;
+      if (cancelled) return;
+      const row = res.data as { display_name?: string | null; is_admin?: boolean } | null;
+      setNamed({ uid, name: row?.display_name?.trim() || null, admin: row?.is_admin === true });
+    })();
     return () => {
       cancelled = true;
     };
   }, [uid]);
 
   const displayName = uid && named?.uid === uid ? named.name : null;
-  const setDisplayName = (name: string | null) => uid && setNamed({ uid, name: name?.trim() || null });
+  const isAdmin = !!uid && named?.uid === uid && named.admin;
+  const setDisplayName = (name: string | null) =>
+    uid && setNamed({ uid, name: name?.trim() || null, admin: named?.uid === uid && named.admin });
 
   const signOut = async () => {
     await supabase?.auth.signOut();
   };
 
-  return <AuthContext.Provider value={{ user, loading, displayName, setDisplayName, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, displayName, isAdmin, setDisplayName, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

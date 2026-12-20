@@ -216,3 +216,12 @@ export async function replaceItemPhoto(
   const points = previousSource === "ai" ? await awardPoints("real_photo") : 0;
   return { url, points };
 }
+
+/** Admin only (row-level security enforces it): delete a restaurant and, with it, its menu items. */
+export async function deleteRestaurant(id: string): Promise<void> {
+  const { data, error } = await client().from("restaurants").delete().eq("id", id).select("id");
+  if (error) fail(error);
+  if (!data || data.length === 0) {
+    throw new DbError("Supabase blocked the delete. Run the Step 6 admin SQL and make sure your account is an admin.", "rls-delete");
+  }
+}

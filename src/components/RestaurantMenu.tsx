@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import MenuView from "./MenuView";
 import AccessibilityCard from "./AccessibilityCard";
 import SqlHelp from "./SqlHelp";
+import AdminBar from "./AdminBar";
 import { loadRestaurantMenu } from "@/lib/menuDb";
 import type { MenuItem } from "@/lib/types";
 
@@ -61,6 +62,9 @@ export default function RestaurantMenu({ id }: { id: string }) {
         <Link href="/scan" className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-navy px-5 font-bold text-gold">
           Scan this menu
         </Link>
+        <div className="text-left">
+          <AdminBar restaurantId={id} name={state.restaurant.name} />
+        </div>
       </div>
     );
   }
@@ -77,5 +81,12 @@ export default function RestaurantMenu({ id }: { id: string }) {
           }
         : prev,
     );
-  return <MenuView restaurant={state.restaurant} restaurantId={id} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />;
+  return (
+    <>
+      <MenuView restaurant={state.restaurant} restaurantId={id} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />
+      <div className="px-4 pb-8">
+        <AdminBar restaurantId={id} name={state.restaurant.name} />
+      </div>
+    </>
+  );
 }

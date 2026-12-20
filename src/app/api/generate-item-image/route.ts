@@ -5,10 +5,13 @@ import { ImageError, generateFoodImage } from "@/lib/geminiImage";
 export const maxDuration = 60;
 
 const BUCKET = "meavox-images";
+/** Regular users get this many AI images per restaurant; admins are exempt. */
+const AI_IMAGE_CAP = 5;
+const LIMIT_MESSAGE = `You've used your ${AI_IMAGE_CAP} AI preview images for this restaurant. Upload a real photo to help other families (+25 pts)!`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** `code` tells the client which SQL help to show. */
-const fail = (error: string, status: number, code?: "rls-storage" | "rls-update" | "db") =>
+const fail = (error: string, status: number, code?: "rls-storage" | "rls-update" | "db" | "limit") =>
   Response.json({ error, code }, { status });
 
 function liveKey(): string | null {
@@ -41,12 +44,27 @@ export async function POST(request: Request) {
 
   const { data: item, error: readErr } = await db
     .from("menu_items")
-    .select("id, name, description, image_url")
+    .select("id, restaurant_id, name, description, image_url")
     .eq("id", itemId)
     .maybeSingle();
   if (readErr) return fail(readErr.message, 500, "db");
   if (!item) return fail("That menu item doesn't exist.", 404);
   if (item.image_url) return Response.json({ imageUrl: item.image_url, reused: true });
+
+  // Server-side cap: 5 AI images per user per restaurant (counted from the log, so replacing
+  // an AI photo with a real one doesn't free up a slot). Admins bypass it.
+  const restaurantId = String(item.restaurant_id);
+  const { data: prof } = await signedIn.db.from("profiles").select("is_admin").eq("id", signedIn.user.id).maybeSingle();
+  const isAdmin = prof?.is_admin === true;
+  if (!isAdmin) {
+    const { count, error: countErr } = await db
+      .from("ai_image_generations")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", signedIn.user.id)
+      .eq("restaurant_id", restaurantId);
+    if (countErr) return fail(`Supabase said: ${countErr.message}`, 500, "db");
+    if ((count ?? 0) >= AI_IMAGE_CAP) return fail(LIMIT_MESSAGE, 429, "limit");
+  }
 
   let image;
   try {
@@ -81,6 +99,12 @@ export async function POST(request: Request) {
   if (!updated || updated.length === 0) {
     return fail("Supabase blocked saving the photo URL (no row was updated).", 500, "rls-update");
   }
+
+  // Log it (admins too, for the record). The photo is saved, so a logging hiccup must not fail the request.
+  const { error: logErr } = await db
+    .from("ai_image_generations")
+    .insert({ user_id: signedIn.user.id, restaurant_id: restaurantId, menu_item_id: itemId });
+  if (logErr) console.error("generate-item-image: couldn't log generation:", logErr.message);
 
   return Response.json({ imageUrl, reused: false });
 }

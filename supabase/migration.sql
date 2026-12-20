@@ -231,3 +231,51 @@ create policy "signed-in can insert accessibility" on public.restaurant_accessib
 drop policy if exists "signed-in can update accessibility" on public.restaurant_accessibility;
 create policy "signed-in can update accessibility" on public.restaurant_accessibility
   for update to authenticated using (true) with check (updated_by = auth.uid());
+
+-- Meavox Step 6: admin role + AI image cap (safe to re-run)
+
+-- ===== is_admin =====
+alter table public.profiles add column if not exists is_admin boolean not null default false;
+
+-- Nobody can promote themselves: signed-in users may only write these profile columns.
+-- (is_admin is changed only from the SQL Editor / service role.)
+revoke insert, update on public.profiles from authenticated;
+grant insert (id, display_name, city, state, country) on public.profiles to authenticated;
+grant update (display_name, city, state, country) on public.profiles to authenticated;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select coalesce((select is_admin from public.profiles where id = auth.uid()), false)
+$fn$;
+grant execute on function public.is_admin() to authenticated;
+
+-- Only admins can delete a restaurant (its menu items and accessibility profile go with it).
+grant delete on public.restaurants to authenticated;
+drop policy if exists "admin can delete restaurants" on public.restaurants;
+create policy "admin can delete restaurants" on public.restaurants
+  for delete to authenticated using (public.is_admin());
+
+-- ===== AI image generation log (the cap is 5 per user per restaurant) =====
+create table if not exists public.ai_image_generations (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  menu_item_id uuid, -- no foreign key, so counts stay accurate if the item is later removed
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_image_generations_user_rest_idx
+  on public.ai_image_generations (user_id, restaurant_id);
+alter table public.ai_image_generations enable row level security;
+grant select, insert on public.ai_image_generations to authenticated;
+
+drop policy if exists "ai gens: read own" on public.ai_image_generations;
+create policy "ai gens: read own" on public.ai_image_generations
+  for select to authenticated using (user_id = auth.uid());
+drop policy if exists "ai gens: insert own" on public.ai_image_generations;
+create policy "ai gens: insert own" on public.ai_image_generations
+  for insert to authenticated with check (user_id = auth.uid());
