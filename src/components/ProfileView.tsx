@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Award, Camera, ChefHat, Loader2, LogOut, Pencil, Trophy, Utensils, type LucideIcon } from "lucide-react";
+import { Award, Camera, ChefHat, History, Loader2, LogOut, Pencil, Trophy, Utensils, type LucideIcon } from "lucide-react";
 import SqlHelp from "./SqlHelp";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -31,13 +31,24 @@ const BADGES: { name: string; blurb: string; action: PointsAction; need: number;
   { name: "Access Ally", blurb: "Add an accessibility note", action: "accessibility_note", need: 1, Icon: Award },
 ];
 
+const ACTION_LABEL: Record<PointsAction, string> = {
+  menu_import: "Imported a menu",
+  real_photo: "Uploaded a real photo",
+  item_edit: "Fixed a menu item",
+  accessibility_note: "Added accessibility notes",
+};
+const HISTORY_PAGE = 20;
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
 const field = "mt-1 min-h-12 w-full rounded-xl border-2 border-navy/20 bg-white px-3 text-lg font-normal text-navy";
 
 export default function ProfileView() {
   const { user, signOut, setDisplayName } = useAuth();
   const uid = user!.id;
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [ledger, setLedger] = useState<{ action: PointsAction; points: number }[]>([]);
+  const [ledger, setLedger] = useState<{ action: PointsAction; points: number; created_at: string }[]>([]);
+  const [historyShown, setHistoryShown] = useState(HISTORY_PAGE);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
@@ -69,14 +80,14 @@ export default function ProfileView() {
         if (ins.error) return setError(ins.error.message);
         prof = ins.data;
       }
-      const led = await db.from("points_ledger").select("action,points").eq("user_id", uid);
+      const led = await db.from("points_ledger").select("action,points,created_at").eq("user_id", uid).order("created_at", { ascending: false });
       if (cancelled) return;
       if (led.error) return setError(led.error.message);
       setProfile(prof as Profile);
       setName(prof.display_name ?? "");
       setCity(prof.city ?? "");
       setStateCode(prof.state ?? "");
-      setLedger((led.data ?? []) as { action: PointsAction; points: number }[]);
+      setLedger((led.data ?? []) as { action: PointsAction; points: number; created_at: string }[]);
     })();
     return () => {
       cancelled = true;
@@ -146,7 +157,7 @@ export default function ProfileView() {
           {total.toLocaleString()} <span className="text-xl">pts</span>
         </p>
         <p className="mt-2 text-sm text-white/70">
-          +100 per menu · +25 per real photo · +10 per item fix
+          +100 per menu · +25 per real photo · +10 per item fix or accessibility note
         </p>
       </section>
 
@@ -232,6 +243,42 @@ export default function ProfileView() {
                 </li>
               ))}
             </ol>
+          </>
+        )}
+      </section>
+
+      <section aria-labelledby="history-h">
+        <h2 id="history-h" className="flex items-center gap-2 text-lg font-extrabold text-navy">
+          <History className="h-5 w-5" aria-hidden /> Points History
+        </h2>
+        {ledger.length === 0 ? (
+          <p className="mt-3 rounded-xl bg-navy/5 p-3 text-sm text-navy/80">
+            No points yet. Import a menu, add a photo, or share accessibility notes to get started.
+          </p>
+        ) : (
+          <>
+            <ul className="mt-3 flex flex-col gap-2">
+              {ledger.slice(0, historyShown).map((r, i) => (
+                <li key={`${r.created_at}-${i}`} className="flex items-center gap-3 rounded-2xl bg-navy/5 p-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold text-navy">{ACTION_LABEL[r.action] ?? r.action}</span>
+                    <span className="block text-xs text-navy/60">{shortDate(r.created_at)}</span>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-gold px-3 py-1 text-sm font-extrabold text-navy">
+                    +{r.points} pts
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {ledger.length > historyShown && (
+              <button
+                type="button"
+                onClick={() => setHistoryShown((n) => n + HISTORY_PAGE)}
+                className="mt-2 min-h-12 w-full rounded-xl text-sm font-bold text-navy/70 underline"
+              >
+                Show more ({ledger.length - historyShown} older)
+              </button>
+            )}
           </>
         )}
       </section>
