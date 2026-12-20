@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import MenuView from "./MenuView";
+import AccessibilityCard from "./AccessibilityCard";
 import SqlHelp from "./SqlHelp";
 import { loadRestaurantMenu } from "@/lib/menuDb";
 import type { MenuItem } from "@/lib/types";
@@ -54,6 +55,9 @@ export default function RestaurantMenu({ id }: { id: string }) {
       <div className="py-16 text-center">
         <h1 className="text-2xl font-extrabold text-navy">{state.restaurant.name}</h1>
         <p className="mt-2 text-navy/70">No menu items yet.</p>
+        <div className="mt-5 text-left">
+          <AccessibilityCard restaurantId={id} />
+        </div>
         <Link href="/scan" className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-navy px-5 font-bold text-gold">
           Scan this menu
         </Link>
@@ -73,5 +77,5 @@ export default function RestaurantMenu({ id }: { id: string }) {
           }
         : prev,
     );
-  return <MenuView restaurant={state.restaurant} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />;
+  return <MenuView restaurant={state.restaurant} restaurantId={id} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />;
 }

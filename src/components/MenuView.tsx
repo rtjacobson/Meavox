@@ -6,6 +6,7 @@ import MenuCard from "./MenuCard";
 import ItemDetail from "./ItemDetail";
 import ShowServer from "./ShowServer";
 import GeneratePhotos from "./GeneratePhotos";
+import AccessibilityCard from "./AccessibilityCard";
 import type { MenuItem, OrderLine } from "@/lib/types";
 
 const DEBOUNCE_MS = 400;
@@ -13,11 +14,14 @@ const TOAST_MS = 1800;
 
 export default function MenuView({
   restaurant,
+  restaurantId,
   items,
   onItemImage,
   onItemUpdate,
 }: {
   restaurant: { name: string; address: string };
+  /** Set for saved restaurants: shows the shared sensory & accessibility card. */
+  restaurantId?: string;
   items: MenuItem[];
   onItemImage?: (id: string, url: string) => void;
   /** Set for saved menus: lets the detail view edit an item and replace its photo. */
@@ -75,6 +79,8 @@ export default function MenuView({
           Tap a photo for details. Tap <span className="font-bold">+</span> to add one to your order.
         </p>
       </div>
+
+      {restaurantId && <AccessibilityCard restaurantId={restaurantId} />}
 
       {onItemImage && <GeneratePhotos items={items} onImage={onItemImage} />}
 

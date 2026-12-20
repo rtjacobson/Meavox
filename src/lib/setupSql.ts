@@ -1,6 +1,6 @@
 /**
  * SQL to run in the Supabase SQL Editor. Everything is idempotent (safe to re-run).
- * Run order: SETUP_SQL, IMAGES_SQL, then AUTH_SQL. MIGRATION_SQL is all three in one paste.
+ * Run order: SETUP_SQL, IMAGES_SQL, AUTH_SQL, then ACCESSIBILITY_SQL. MIGRATION_SQL is all four in one paste.
  * The same SQL lives in supabase/migration.sql (generated from this file).
  */
 
@@ -213,7 +213,40 @@ create policy "signed-in can upload meavox-images" on storage.objects
   for insert to authenticated with check (bucket_id = 'meavox-images');
 `;
 
+/** Step 5: one shared sensory & accessibility profile per restaurant. */
+export const ACCESSIBILITY_SQL = `-- Meavox Step 5: restaurant sensory & accessibility profiles (safe to re-run)
+
+create table if not exists public.restaurant_accessibility (
+  restaurant_id uuid primary key references public.restaurants(id) on delete cascade,
+  noise_level text check (noise_level in ('quiet', 'moderate', 'loud')),
+  seating_type text[] not null default '{}'
+    check (seating_type <@ array['booths', 'spacious_tables', 'outdoor', 'high_chairs']::text[]),
+  restroom_notes text check (char_length(restroom_notes) <= 500),
+  lighting_vibe text check (lighting_vibe in ('dim', 'normal', 'bright')),
+  crowd_notes text check (char_length(crowd_notes) <= 500),
+  wheelchair_accessible boolean, -- null = nobody has said yet
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.restaurant_accessibility enable row level security;
+grant select on public.restaurant_accessibility to anon, authenticated;
+grant insert, update on public.restaurant_accessibility to authenticated;
+
+drop policy if exists "public can read accessibility" on public.restaurant_accessibility;
+create policy "public can read accessibility" on public.restaurant_accessibility
+  for select to anon, authenticated using (true);
+
+-- Signed-in families can add or update; they can only sign their own name to it.
+drop policy if exists "signed-in can insert accessibility" on public.restaurant_accessibility;
+create policy "signed-in can insert accessibility" on public.restaurant_accessibility
+  for insert to authenticated with check (updated_by = auth.uid());
+drop policy if exists "signed-in can update accessibility" on public.restaurant_accessibility;
+create policy "signed-in can update accessibility" on public.restaurant_accessibility
+  for update to authenticated using (true) with check (updated_by = auth.uid());
+`;
+
 /** Everything in one paste, in the right order. */
-export const MIGRATION_SQL = `${SETUP_SQL}\n${IMAGES_SQL}\n${AUTH_SQL}`;
+export const MIGRATION_SQL = `${SETUP_SQL}\n${IMAGES_SQL}\n${AUTH_SQL}\n${ACCESSIBILITY_SQL}`;
 
 export const SQL_EDITOR_URL = "https://supabase.com/dashboard/project/mpqkjdtfkopiibrsbamo/sql/new";
