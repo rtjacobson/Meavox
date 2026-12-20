@@ -161,6 +161,7 @@ export default function MenuView({
         <ItemDetail
           item={detail}
           categories={categories}
+          restaurantId={onItemUpdate ? restaurantId : undefined}
           onSaved={
             onItemUpdate
               ? (u) => {

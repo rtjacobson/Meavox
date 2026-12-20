@@ -6,6 +6,7 @@ import { FoodImage, SourceBadge } from "./MenuCard";
 import ItemEditor from "./ItemEditor";
 import PhotoActions from "./PhotoActions";
 import SignInPrompt from "./SignInPrompt";
+import ReportButton from "./ReportButton";
 import { useAuth } from "@/lib/auth";
 import { formatPrice } from "@/lib/sampleMenu";
 import type { DietaryTag, MenuItem } from "@/lib/types";
@@ -29,6 +30,7 @@ export default function ItemDetail({
   onAdd,
   onSaved,
   categories = [],
+  restaurantId,
 }: {
   item: MenuItem;
   onClose: () => void;
@@ -36,6 +38,8 @@ export default function ItemDetail({
   /** Provided only for saved (database) items; enables "Edit item / Replace photo". */
   onSaved?: (updated: MenuItem) => void;
   categories?: string[];
+  /** Saved restaurant this dish belongs to; enables "Report issue". */
+  restaurantId?: string;
 }) {
   const { user, loading } = useAuth();
   const [editing, setEditing] = useState(false);
@@ -150,6 +154,11 @@ export default function ItemDetail({
             <Pencil className="h-4 w-4" aria-hidden />
             Edit item / Replace photo
           </button>
+        )}
+        {onSaved && restaurantId && (
+          <div>
+            <ReportButton restaurantId={restaurantId} menuItemId={item.id} />
+          </div>
         )}
         {needSignIn && !user && (
           <div className="mt-4">

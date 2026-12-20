@@ -341,6 +341,57 @@ alter table public.restaurants add column if not exists google_place_id text;
 alter table public.restaurants add column if not exists google_maps_url text;
 `;
 
-export const MIGRATION_SQL = `${SETUP_SQL}\n${IMAGES_SQL}\n${AUTH_SQL}\n${ACCESSIBILITY_SQL}\n${ADMIN_SQL}\n${LOCATIONS_SQL}\n${PLACES_SQL}`;
+/** User reports (flag a photo/price/closed place) and feedback. */
+export const REPORTS_SQL = `-- Meavox reports & feedback (safe to re-run)
+-- reports: any signed-in user can flag a restaurant/dish; only admins can read or delete.
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  menu_item_id uuid references public.menu_items(id) on delete set null,
+  reason text not null check (reason in ('wrong_photo', 'incorrect_info', 'closed', 'other')),
+  note text check (note is null or char_length(note) <= 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists reports_created_idx on public.reports (created_at desc);
+alter table public.reports enable row level security;
+grant select, insert, delete on public.reports to authenticated;
+
+drop policy if exists "reports: insert own" on public.reports;
+create policy "reports: insert own" on public.reports
+  for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "reports: admin read" on public.reports;
+create policy "reports: admin read" on public.reports
+  for select to authenticated using (public.is_admin());
+drop policy if exists "reports: admin delete" on public.reports;
+create policy "reports: admin delete" on public.reports
+  for delete to authenticated using (public.is_admin());
+
+-- feedback: anyone (signed in or not) can send a note; only admins can read or delete.
+create table if not exists public.feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  message text not null check (char_length(message) between 1 and 2000),
+  contact text check (contact is null or char_length(contact) <= 200),
+  page text check (page is null or char_length(page) <= 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_created_idx on public.feedback (created_at desc);
+alter table public.feedback enable row level security;
+grant insert on public.feedback to anon;
+grant select, insert, delete on public.feedback to authenticated;
+
+drop policy if exists "feedback: insert" on public.feedback;
+create policy "feedback: insert" on public.feedback
+  for insert to anon, authenticated with check (user_id is null or user_id = auth.uid());
+drop policy if exists "feedback: admin read" on public.feedback;
+create policy "feedback: admin read" on public.feedback
+  for select to authenticated using (public.is_admin());
+drop policy if exists "feedback: admin delete" on public.feedback;
+create policy "feedback: admin delete" on public.feedback
+  for delete to authenticated using (public.is_admin());
+`;
+
+export const MIGRATION_SQL = `${SETUP_SQL}\n${IMAGES_SQL}\n${AUTH_SQL}\n${ACCESSIBILITY_SQL}\n${ADMIN_SQL}\n${LOCATIONS_SQL}\n${PLACES_SQL}\n${REPORTS_SQL}`;
 
 export const SQL_EDITOR_URL = "https://supabase.com/dashboard/project/mpqkjdtfkopiibrsbamo/sql/new";

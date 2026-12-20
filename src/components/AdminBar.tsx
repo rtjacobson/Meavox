@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, MapPinPlus, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -61,6 +62,9 @@ export default function AdminBar({
   return (
     <div className="mt-6 rounded-2xl border-2 border-dashed border-red-300 p-4">
       <p className="text-sm font-bold uppercase tracking-wide text-red-900">Admin</p>
+      <Link href="/admin/reports" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-navy underline">
+        View reports &amp; feedback
+      </Link>
       {confirming ? (
         <div role="alertdialog" aria-label="Confirm delete restaurant" className="mt-2">
           <p className="text-base font-bold text-navy">

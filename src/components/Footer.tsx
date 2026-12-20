@@ -1,0 +1,18 @@
+import Link from "next/link";
+import FeedbackButton from "./FeedbackButton";
+
+export default function Footer() {
+  return (
+    <footer className="border-t border-navy/10 px-4 pb-28 pt-3 text-sm text-navy/60">
+      <nav aria-label="Footer" className="mx-auto flex w-full max-w-md flex-wrap items-center justify-center gap-x-5">
+        <Link href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-2">
+          Privacy
+        </Link>
+        <Link href="/terms" className="inline-flex min-h-11 items-center underline underline-offset-2">
+          Terms
+        </Link>
+        <FeedbackButton />
+      </nav>
+    </footer>
+  );
+}

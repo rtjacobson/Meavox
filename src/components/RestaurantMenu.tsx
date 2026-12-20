@@ -7,6 +7,7 @@ import MenuView from "./MenuView";
 import AccessibilityCard from "./AccessibilityCard";
 import SqlHelp from "./SqlHelp";
 import AdminBar from "./AdminBar";
+import ReportButton from "./ReportButton";
 import { loadRestaurantMenu } from "@/lib/menuDb";
 import type { MenuItem } from "@/lib/types";
 
@@ -76,6 +77,9 @@ export default function RestaurantMenu({ id }: { id: string }) {
         <Link href="/scan" className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-navy px-5 font-bold text-gold">
           Scan this menu
         </Link>
+        <div className="mt-2">
+          <ReportButton restaurantId={id} />
+        </div>
         <div className="text-left">
           <AdminBar
             restaurantId={id}
@@ -105,6 +109,7 @@ export default function RestaurantMenu({ id }: { id: string }) {
     <>
       <MenuView restaurant={state.restaurant} restaurantId={id} menuSource={state.menuSource} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />
       <div className="px-4 pb-8">
+        <ReportButton restaurantId={id} />
         <AdminBar
           restaurantId={id}
           name={state.restaurant.name}

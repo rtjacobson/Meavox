@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
@@ -37,9 +38,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-white">
         <AuthProvider>
           <Header />
-          <main className="mx-auto w-full max-w-md flex-1 px-4 pb-32 pt-4">
+          <main className="mx-auto w-full max-w-md flex-1 px-4 pb-8 pt-4">
             {children}
           </main>
+          <Footer />
         </AuthProvider>
       </body>
     </html>
