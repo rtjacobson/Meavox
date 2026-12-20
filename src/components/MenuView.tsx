@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { Megaphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Megaphone, Check } from "lucide-react";
 import MenuCard from "./MenuCard";
+import ItemDetail from "./ItemDetail";
 import ShowServer from "./ShowServer";
 import type { MenuItem, OrderLine } from "@/lib/types";
+
+const DEBOUNCE_MS = 400;
+const TOAST_MS = 1800;
 
 export default function MenuView({
   restaurant,
@@ -15,21 +19,39 @@ export default function MenuView({
 }) {
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [showServer, setShowServer] = useState(false);
+  const [detail, setDetail] = useState<MenuItem | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const locked = useRef<Set<string>>(new Set());
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const defaultSize = (item: MenuItem) => (item.sizes ? item.sizes.length - 1 : 0);
 
-  function add(item: MenuItem) {
+  function showToast(msg: string) {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
+  }
+
+  function add(item: MenuItem, qty = 1, sizeIndex = defaultSize(item)) {
     setLines((prev) => {
-      // Bump an untouched line for this item; otherwise start a new line.
+      // Merge into an untouched line of the same item and size; otherwise start a new line.
       const i = prev.findIndex(
-        (l) => l.item.id === item.id && l.modifiers.length === 0 && l.sizeIndex === defaultSize(item),
+        (l) => l.item.id === item.id && l.modifiers.length === 0 && l.sizeIndex === sizeIndex,
       );
-      if (i >= 0) return prev.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l));
-      return [
-        ...prev,
-        { key: `${item.id}-${Date.now()}`, item, qty: 1, sizeIndex: defaultSize(item), modifiers: [] },
-      ];
+      if (i >= 0) return prev.map((l, j) => (j === i ? { ...l, qty: l.qty + qty } : l));
+      return [...prev, { key: `${item.id}-${Date.now()}`, item, qty, sizeIndex, modifiers: [] }];
     });
+    showToast(`Added ${qty} ${item.name}`);
+  }
+
+  // The "+" button: adds exactly 1, ignoring rapid repeat taps on the same item.
+  function quickAdd(item: MenuItem) {
+    if (locked.current.has(item.id)) return;
+    locked.current.add(item.id);
+    setTimeout(() => locked.current.delete(item.id), DEBOUNCE_MS);
+    add(item);
   }
 
   const countFor = (id: string) =>
@@ -43,7 +65,9 @@ export default function MenuView({
       <div>
         <h1 className="text-2xl font-extrabold text-navy">{restaurant.name}</h1>
         <p className="text-sm text-navy/60">{restaurant.address}</p>
-        <p className="mt-2 text-sm text-navy/70">Tap a photo to add it to your order.</p>
+        <p className="mt-2 text-sm text-navy/70">
+          Tap a photo for details. Tap <span className="font-bold">+</span> to add one to your order.
+        </p>
       </div>
 
       {categories.map((cat) => (
@@ -53,11 +77,31 @@ export default function MenuView({
             {items
               .filter((i) => i.category === cat)
               .map((item) => (
-                <MenuCard key={item.id} item={item} count={countFor(item.id)} onAdd={() => add(item)} />
+                <MenuCard
+                  key={item.id}
+                  item={item}
+                  count={countFor(item.id)}
+                  onOpen={() => setDetail(item)}
+                  onAdd={() => quickAdd(item)}
+                />
               ))}
           </div>
         </section>
       ))}
+
+      {/* Added-to-order confirmation */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-28 z-[60] flex justify-center px-4"
+      >
+        {toast && (
+          <div className="flex items-center gap-2 rounded-full bg-gold px-5 py-3 text-lg font-extrabold text-navy shadow-xl">
+            <Check className="h-5 w-5" aria-hidden />
+            {toast}
+          </div>
+        )}
+      </div>
 
       {/* Pinned Show Server button */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-navy/10 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
@@ -75,6 +119,17 @@ export default function MenuView({
           </button>
         </div>
       </div>
+
+      {detail && (
+        <ItemDetail
+          item={detail}
+          onClose={() => setDetail(null)}
+          onAdd={(qty, sizeIndex) => {
+            add(detail, qty, sizeIndex);
+            setDetail(null);
+          }}
+        />
+      )}
 
       {showServer && (
         <ShowServer lines={lines} setLines={setLines} onClose={() => setShowServer(false)} />

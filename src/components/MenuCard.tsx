@@ -28,48 +28,70 @@ export function SourceBadge({ source }: { source: MenuItem["image_source"] }) {
   );
 }
 
-/** Large edge-to-edge photo card: photo, name, price, source badge. Nothing else. */
+/**
+ * Photo card. Tapping the card opens the detail view (never adds).
+ * Only the separate "+" button adds one item to the order.
+ */
 export default function MenuCard({
   item,
   count,
+  onOpen,
   onAdd,
 }: {
   item: MenuItem;
   count: number;
+  onOpen: () => void;
   onAdd: () => void;
 }) {
   const fromPrice = item.sizes ? Math.min(...item.sizes.map((s) => s.price)) : item.price;
   return (
-    <button
-      type="button"
-      onClick={onAdd}
-      aria-label={`Add ${item.name}, ${formatPrice(fromPrice)}`}
-      className={`relative block w-full overflow-hidden rounded-3xl bg-navy text-left shadow-lg ring-4 transition active:scale-[0.985] ${
+    <div
+      className={`relative overflow-hidden rounded-3xl bg-navy shadow-lg ring-4 ${
         count > 0 ? "ring-gold" : "ring-transparent"
       }`}
     >
-      <FoodImage item={item} className="aspect-[4/3] w-full" />
+      {/* Card body: opens details */}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`${item.name}, ${formatPrice(fromPrice)}. View details`}
+        className="block w-full text-left transition active:opacity-90"
+      >
+        <FoodImage item={item} className="aspect-[4/3] w-full" />
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-4 pb-3 pt-12">
+          <span className="text-2xl font-extrabold leading-tight text-white">{item.name}</span>
+          <span className="shrink-0 rounded-xl bg-gold px-3 py-1 text-xl font-extrabold text-navy">
+            {formatPrice(fromPrice)}
+          </span>
+        </div>
+      </button>
 
-      <div className="absolute left-3 top-3">
+      <div className="pointer-events-none absolute left-3 top-3">
         <SourceBadge source={item.image_source} />
       </div>
 
-      {count > 0 ? (
-        <span className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-gold text-xl font-extrabold text-navy shadow-lg">
-          {count}
-        </span>
-      ) : (
-        <span className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-navy shadow-lg">
-          <Plus className="h-6 w-6" aria-hidden />
-        </span>
-      )}
-
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-4 pb-3 pt-12">
-        <p className="text-2xl font-extrabold leading-tight text-white">{item.name}</p>
-        <p className="shrink-0 rounded-xl bg-gold px-3 py-1 text-xl font-extrabold text-navy">
-          {formatPrice(fromPrice)}
-        </p>
+      {/* Separate add action, top-right */}
+      <div className="absolute right-3 top-3 flex items-center gap-2">
+        {count > 0 && (
+          <span
+            aria-label={`${count} in your order`}
+            className="flex h-11 min-w-11 items-center justify-center rounded-full bg-gold px-3 text-xl font-extrabold text-navy shadow-lg"
+          >
+            {count}
+          </span>
+        )}
+        <button
+          type="button"
+          aria-label={`Add 1 ${item.name} to order`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onAdd();
+          }}
+          className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-navy text-white shadow-lg active:scale-90"
+        >
+          <Plus className="h-7 w-7" aria-hidden />
+        </button>
       </div>
-    </button>
+    </div>
   );
 }

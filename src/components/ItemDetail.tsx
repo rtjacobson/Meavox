@@ -1,0 +1,139 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { X, Minus, Plus } from "lucide-react";
+import { FoodImage, SourceBadge } from "./MenuCard";
+import { formatPrice } from "@/lib/sampleMenu";
+import type { DietaryTag, MenuItem } from "@/lib/types";
+
+const TAG_STYLES: Record<DietaryTag, string> = {
+  GF: "bg-amber-100 text-amber-900",
+  V: "bg-green-100 text-green-900",
+  Spicy: "bg-red-100 text-red-900",
+};
+const TAG_LABELS: Record<DietaryTag, string> = {
+  GF: "Gluten-free",
+  V: "Vegetarian",
+  Spicy: "Spicy",
+};
+
+export default function ItemDetail({
+  item,
+  onClose,
+  onAdd,
+}: {
+  item: MenuItem;
+  onClose: () => void;
+  onAdd: (qty: number, sizeIndex: number) => void;
+}) {
+  const [qty, setQty] = useState(1);
+  const [sizeIndex, setSizeIndex] = useState(item.sizes ? item.sizes.length - 1 : 0);
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const price = item.sizes ? item.sizes[sizeIndex].price : item.price;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.name}
+      className="fixed inset-0 z-50 flex flex-col bg-white"
+    >
+      <div className="relative">
+        <FoodImage item={item} className="aspect-[4/3] w-full" />
+        <div className="absolute left-3 top-3">
+          <SourceBadge source={item.image_source} />
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close details"
+          className="absolute right-3 top-3 flex h-12 w-12 items-center justify-center rounded-full bg-navy text-white shadow-lg"
+        >
+          <X className="h-7 w-7" aria-hidden />
+        </button>
+      </div>
+
+      <div className="mx-auto w-full max-w-md flex-1 overflow-y-auto px-4 py-5">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-3xl font-extrabold leading-tight text-navy">{item.name}</h2>
+          <p className="shrink-0 rounded-xl bg-gold px-3 py-1 text-2xl font-extrabold text-navy">
+            {formatPrice(price)}
+          </p>
+        </div>
+        <p className="mt-3 text-lg text-navy/80">{item.description}</p>
+
+        {item.tags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {item.tags.map((t) => (
+              <span key={t} className={`rounded-lg px-3 py-1 text-sm font-bold ${TAG_STYLES[t]}`}>
+                {t} · {TAG_LABELS[t]}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {item.sizes && (
+          <div className="mt-5 flex gap-2" role="radiogroup" aria-label="Size">
+            {item.sizes.map((s, i) => (
+              <button
+                key={s.label}
+                type="button"
+                role="radio"
+                aria-checked={sizeIndex === i}
+                onClick={() => setSizeIndex(i)}
+                className={`min-h-12 flex-1 rounded-xl border-2 text-lg font-bold ${
+                  sizeIndex === i ? "border-navy bg-navy text-gold" : "border-navy/20 text-navy"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-navy/10 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex max-w-md items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="One less"
+              disabled={qty <= 1}
+              onClick={() => setQty((q) => Math.max(1, q - 1))}
+              className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-navy/30 text-navy disabled:opacity-30"
+            >
+              <Minus className="h-6 w-6" aria-hidden />
+            </button>
+            <span className="w-8 text-center text-2xl font-extrabold text-navy">{qty}</span>
+            <button
+              type="button"
+              aria-label="One more"
+              onClick={() => setQty((q) => Math.min(20, q + 1))}
+              className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-navy/30 text-navy"
+            >
+              <Plus className="h-6 w-6" aria-hidden />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => onAdd(qty, sizeIndex)}
+            className="min-h-14 flex-1 whitespace-nowrap rounded-2xl bg-navy px-2 text-base font-extrabold text-gold shadow-lg active:scale-[0.99]"
+          >
+            Add to Order · {formatPrice(price * qty)}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
