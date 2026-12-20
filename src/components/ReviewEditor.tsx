@@ -22,6 +22,7 @@ interface EditItem {
 const TAGS: { tag: DietaryTag; label: string }[] = [
   { tag: "GF", label: "GF" },
   { tag: "V", label: "V" },
+  { tag: "VG", label: "VG" },
   { tag: "Spicy", label: "Spicy" },
 ];
 
@@ -142,7 +143,7 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
         </p>
       </div>
 
-      {data.stub && (
+      {data.stub ? (
         <div className="flex gap-2 rounded-xl border border-gold bg-gold-light p-3 text-sm text-navy">
           <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
           <span>
@@ -150,6 +151,15 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
             sample, not your photos. Edit them freely to test publishing.
           </span>
         </div>
+      ) : (
+        <p className="flex gap-2 rounded-xl bg-navy/5 p-3 text-sm text-navy/80">
+          <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+          <span>
+            {data.source === "url"
+              ? "Read from the web page you linked. Please double-check names and prices; menus on websites are sometimes out of date."
+              : `Read from your ${data.pages === 1 ? "photo" : `${data.pages} photos`}. Please double-check names and prices, especially anything small or blurry.`}
+          </span>
+        </p>
       )}
 
       <section className="flex flex-col gap-3 rounded-2xl bg-navy/5 p-4">

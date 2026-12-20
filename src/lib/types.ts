@@ -1,4 +1,4 @@
-﻿export type DietaryTag = "GF" | "V" | "Spicy";
+﻿export type DietaryTag = "GF" | "V" | "VG" | "Spicy";
 
 export type ImageSource = "ai" | "owner";
 

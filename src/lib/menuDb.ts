@@ -1,8 +1,8 @@
-import { supabase } from "./supabase";
+﻿import { supabase } from "./supabase";
 import type { DietaryTag, MenuItem } from "./types";
 import type { ParsedItem } from "./parsedMenu";
 
-const VALID_TAGS: DietaryTag[] = ["GF", "V", "Spicy"];
+const VALID_TAGS: DietaryTag[] = ["GF", "V", "VG", "Spicy"];
 
 export class DbError extends Error {
   code?: string;

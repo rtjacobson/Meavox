@@ -9,11 +9,13 @@ import type { DietaryTag, MenuItem } from "@/lib/types";
 const TAG_STYLES: Record<DietaryTag, string> = {
   GF: "bg-amber-100 text-amber-900",
   V: "bg-green-100 text-green-900",
+  VG: "bg-emerald-100 text-emerald-900",
   Spicy: "bg-red-100 text-red-900",
 };
 const TAG_LABELS: Record<DietaryTag, string> = {
   GF: "Gluten-free",
   V: "Vegetarian",
+  VG: "Vegan",
   Spicy: "Spicy",
 };
 
