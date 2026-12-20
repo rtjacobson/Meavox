@@ -86,9 +86,8 @@ export default function NearbyRestaurants() {
             const address = pick(row, ["address", "formatted_address", "city"]);
             return (
               <li key={String(row.id ?? row.google_place_id ?? i)}>
-                {/* Until per-restaurant menus exist, every row opens the sample menu. */}
                 <Link
-                  href="/menu"
+                  href={row.id != null ? `/r/${row.id}` : "/menu"}
                   className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-navy/5"
                 >
                   <div className="flex-1">

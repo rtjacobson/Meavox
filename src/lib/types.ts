@@ -12,7 +12,8 @@ export interface MenuItem {
   sizes?: { label: string; price: number }[];
   tags: DietaryTag[];
   image_source: ImageSource;
-  image_url: string;
+  /** Null until a photo exists (generate-once AI image or owner upload). */
+  image_url: string | null;
   category: string;
   isDrink?: boolean;
 }

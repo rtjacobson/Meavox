@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
+import MenuView from "./MenuView";
+import SqlHelp from "./SqlHelp";
+import { loadRestaurantMenu } from "@/lib/menuDb";
+import type { MenuItem } from "@/lib/types";
+
+type State =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "missing" }
+  | { kind: "ready"; restaurant: { name: string; address: string }; items: MenuItem[] };
+
+export default function RestaurantMenu({ id }: { id: string }) {
+  const [state, setState] = useState<State>({ kind: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    loadRestaurantMenu(id)
+      .then((r) => {
+        if (cancelled) return;
+        setState(r ? { kind: "ready", ...r } : { kind: "missing" });
+      })
+      .catch((e: Error) => !cancelled && setState({ kind: "error", message: e.message }));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (state.kind === "loading") {
+    return (
+      <div className="flex items-center justify-center gap-3 py-20 text-lg font-semibold text-navy/70">
+        <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
+        Loading menu…
+      </div>
+    );
+  }
+  if (state.kind === "error") return <SqlHelp message={state.message} />;
+  if (state.kind === "missing") {
+    return (
+      <div className="py-16 text-center">
+        <p className="text-xl font-bold text-navy">We couldn&apos;t find that restaurant.</p>
+        <Link href="/" className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-navy px-5 font-bold text-gold">
+          Back home
+        </Link>
+      </div>
+    );
+  }
+  if (state.items.length === 0) {
+    return (
+      <div className="py-16 text-center">
+        <h1 className="text-2xl font-extrabold text-navy">{state.restaurant.name}</h1>
+        <p className="mt-2 text-navy/70">No menu items yet.</p>
+        <Link href="/scan" className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-navy px-5 font-bold text-gold">
+          Scan this menu
+        </Link>
+      </div>
+    );
+  }
+  return <MenuView restaurant={state.restaurant} items={state.items} />;
+}

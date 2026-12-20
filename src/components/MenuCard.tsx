@@ -1,8 +1,20 @@
-import { Camera, Sparkles, Plus } from "lucide-react";
+import { Camera, Sparkles, Plus, Utensils } from "lucide-react";
 import type { MenuItem } from "@/lib/types";
 import { formatPrice } from "@/lib/sampleMenu";
 
 export function FoodImage({ item, className = "" }: { item: MenuItem; className?: string }) {
+  if (!item.image_url) {
+    return (
+      <div
+        role="img"
+        aria-label={`${item.name} (photo coming soon)`}
+        className={`flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-navy-light to-navy text-gold ${className}`}
+      >
+        <Utensils className="h-12 w-12" aria-hidden />
+        <span className="text-sm font-semibold text-white/70">Photo coming soon</span>
+      </div>
+    );
+  }
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img

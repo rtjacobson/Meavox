@@ -22,7 +22,7 @@ export default function Home() {
         className="flex min-h-14 items-center justify-center gap-3 rounded-2xl border-2 border-navy bg-white px-5 text-lg font-bold text-navy active:bg-navy/5"
       >
         <Camera className="h-6 w-6" aria-hidden />
-        Scan New Menu
+        Scan New Menu (+100 pts)
       </Link>
 
       <Link

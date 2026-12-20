@@ -1,0 +1,145 @@
+import { supabase } from "./supabase";
+import type { DietaryTag, MenuItem } from "./types";
+import type { ParsedItem } from "./parsedMenu";
+
+const VALID_TAGS: DietaryTag[] = ["GF", "V", "Spicy"];
+
+export class DbError extends Error {
+  code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function client() {
+  if (!supabase) {
+    throw new DbError("Supabase isn't connected. Add your anon key to .env.local and restart the dev server.", "no-client");
+  }
+  return supabase;
+}
+
+const fail = (e: { message: string; code?: string }): never => {
+  throw new DbError(e.message, e.code);
+};
+
+export type PublishResult =
+  | { status: "published"; restaurantId: string }
+  | { status: "exists"; restaurantId: string; itemCount: number };
+
+/**
+ * Save a restaurant (reusing it if the same name + address already exists)
+ * and its menu items. Returns "exists" instead of silently duplicating a menu
+ * unless `addToExisting` is set.
+ */
+export async function publishMenu(args: {
+  restaurantName: string;
+  address: string;
+  items: ParsedItem[];
+  /** Reuse this restaurant id (set after a partial failure so a retry doesn't duplicate it). */
+  knownRestaurantId?: string;
+  addToExisting?: boolean;
+}): Promise<PublishResult> {
+  const db = client();
+  const name = args.restaurantName.trim();
+  const address = args.address.trim();
+
+  let restaurantId = args.knownRestaurantId;
+  let existed = !!restaurantId;
+
+  if (!restaurantId) {
+    let q = db.from("restaurants").select("id").ilike("name", name.replace(/[\\%_]/g, "\\$&"));
+    q = address ? q.eq("address", address) : q.is("address", null);
+    const { data, error } = await q.limit(1);
+    if (error) fail(error);
+    if (data && data.length > 0) {
+      restaurantId = String(data[0].id);
+      existed = true;
+    }
+  }
+
+  if (!restaurantId) {
+    const { data, error } = await db
+      .from("restaurants")
+      .insert({ name, address: address || null })
+      .select("id")
+      .single();
+    if (error) fail(error);
+    restaurantId = String(data!.id);
+  } else if (existed && !args.addToExisting) {
+    const { count, error } = await db
+      .from("menu_items")
+      .select("id", { count: "exact", head: true })
+      .eq("restaurant_id", restaurantId)
+      .eq("is_active", true);
+    if (error) fail(error);
+    if ((count ?? 0) > 0) return { status: "exists", restaurantId, itemCount: count ?? 0 };
+  }
+
+  const rows = args.items.map((it) => ({
+    restaurant_id: restaurantId,
+    name: it.name.trim(),
+    description: it.description.trim() || null,
+    price: it.price,
+    category: it.category.trim() || null,
+    dietary_tags: it.tags,
+    image_source: "ai",
+    is_active: true,
+  }));
+  const { error } = await db.from("menu_items").insert(rows);
+  if (error) {
+    // Hand the id back via the error so a retry reuses this restaurant.
+    const err = new DbError(error.message, error.code);
+    (err as DbError & { restaurantId?: string }).restaurantId = restaurantId;
+    throw err;
+  }
+  return { status: "published", restaurantId };
+}
+
+type Row = Record<string, unknown>;
+
+export async function loadRestaurantMenu(id: string): Promise<{
+  restaurant: { name: string; address: string };
+  items: MenuItem[];
+} | null> {
+  const db = client();
+  const { data: r, error: rErr } = await db.from("restaurants").select("*").eq("id", id).maybeSingle();
+  if (rErr?.code === "22P02") return null; // not a valid uuid -> no such restaurant
+  if (rErr) fail(rErr);
+  if (!r) return null;
+
+  const { data: rows, error } = await db
+    .from("menu_items")
+    .select("*")
+    .eq("restaurant_id", id)
+    .eq("is_active", true)
+    .order("created_at", { ascending: true });
+  if (error) fail(error);
+
+  const items: MenuItem[] = ((rows ?? []) as Row[]).map((m) => {
+    const category = typeof m.category === "string" && m.category.trim() ? m.category : "Menu";
+    const tags = Array.isArray(m.dietary_tags)
+      ? (m.dietary_tags as unknown[]).filter((t): t is DietaryTag => VALID_TAGS.includes(t as DietaryTag))
+      : [];
+    return {
+      id: String(m.id),
+      name: String(m.name ?? ""),
+      description: typeof m.description === "string" ? m.description : "",
+      price: Number(m.price ?? 0),
+      tags,
+      image_source: m.image_source === "owner" ? "owner" : "ai",
+      image_url: typeof m.image_url === "string" && m.image_url ? m.image_url : null,
+      category,
+      isDrink: /drink|beverage/i.test(category),
+    };
+  });
+
+  const rr = r as Row;
+  return {
+    restaurant: {
+      name: String(rr.name ?? "Restaurant"),
+      address: typeof rr.address === "string" ? rr.address : "",
+    },
+    items,
+  };
+}
