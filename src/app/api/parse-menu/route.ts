@@ -1,7 +1,7 @@
 import type { ParseMenuResponse } from "@/lib/parsedMenu";
 import { MAX_PAGES } from "@/lib/parsedMenu";
 import { ParseError, parseMenuWithGemini, type MenuInput } from "@/lib/geminiParse";
-import { PageError, extractMenuText, fetchMenuPage, parseMenuUrl } from "@/lib/fetchMenuPage";
+import { PageError, extractJsonLdMenu, extractMenuText, fetchJinaText, fetchMenuPage, parseMenuUrl } from "@/lib/fetchMenuPage";
 import { DEMO_ITEMS, DEMO_RESTAURANT } from "@/lib/demoMenu";
 import { requireUser } from "@/lib/serverAuth";
 
@@ -35,6 +35,18 @@ async function runParse(apiKey: string, input: MenuInput, source: ParseMenuRespo
   }
 }
 
+/** Parse page text with Gemini and return a success response; throws ParseError/PageError on failure. */
+async function parseOrThrow(apiKey: string, text: string) {
+  const result = await parseMenuWithGemini(apiKey, { kind: "text", text });
+  const live: ParseMenuResponse = { stub: false, source: "url", pages: 1, ...result };
+  return Response.json(live);
+}
+
+/** Failures worth retrying with the next source: unreadable pages and "0 menu items found" (422). */
+function isFallbackable(e: unknown) {
+  return e instanceof PageError || (e instanceof ParseError && e.status === 422);
+}
+
 /** POST { url } — fetch a menu web page (or PDF) server-side and parse it. */
 async function handleUrl(request: Request) {
   const body = await request.json().catch(() => null);
@@ -46,14 +58,47 @@ async function handleUrl(request: Request) {
     const apiKey = liveKey();
     if (!apiKey) return demo("url", 1);
 
-    const page = await fetchMenuPage(raw);
-    const input: MenuInput =
-      page.kind === "pdf"
-        ? { kind: "images", images: [{ mimeType: "application/pdf", data: page.data }] }
-        : { kind: "text", text: extractMenuText(page.html) };
-    return runParse(apiKey, input, "url", 1);
+    // Step 1: direct fetch (JSON-LD menu first, then cleaned page text).
+    let firstError: unknown = null;
+    try {
+      const page = await fetchMenuPage(raw);
+      if (page.kind === "pdf") {
+        return runParse(apiKey, { kind: "images", images: [{ mimeType: "application/pdf", data: page.data }] }, "url", 1);
+      }
+      const candidates: (() => string | null)[] = [
+        () => extractJsonLdMenu(page.html),
+        () => extractMenuText(page.html), // throws PageError when there's no readable text
+      ];
+      for (const get of candidates) {
+        try {
+          const text = get();
+          if (text) return await parseOrThrow(apiKey, text);
+        } catch (e) {
+          if (!isFallbackable(e)) throw e;
+          firstError ??= e;
+        }
+      }
+    } catch (e) {
+      if (!isFallbackable(e)) throw e;
+      firstError ??= e;
+    }
+
+    // Step 2: Jina Reader (renders JS-heavy sites) — only when step 1 failed or found 0 items.
+    const jina = await fetchJinaText(parseMenuUrl(raw).toString());
+    if (jina) {
+      try {
+        return await parseOrThrow(apiKey, jina);
+      } catch (e) {
+        if (!isFallbackable(e)) throw e;
+        firstError ??= e;
+      }
+    }
+
+    // All attempts failed: surface the original error, unchanged.
+    throw firstError ?? new PageError("We couldn't find any menu items on that page. Take a screenshot of the menu and use the Upload Photos tab instead.");
   } catch (e) {
     if (e instanceof PageError) return fail(e.message, e.status);
+    if (e instanceof ParseError) return fail(e.message, e.status);
     console.error("parse-menu url failed:", e instanceof Error ? e.message : "unknown error");
     return fail("Something went wrong importing that page. Please try again.", 500);
   }

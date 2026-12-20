@@ -304,3 +304,65 @@ export function extractMenuText(html: string): string {
 
   return `${head}\n\n${body}`.slice(0, MAX_TEXT_CHARS);
 }
+
+/* ---------- Fallbacks for JS-heavy sites ---------- */
+
+const MENU_TYPES = new Set(["Menu", "MenuSection", "MenuItem"]);
+
+function typesOf(node: Record<string, unknown>): string[] {
+  const t = node["@type"];
+  return (Array.isArray(t) ? t : [t]).filter((x): x is string => typeof x === "string");
+}
+
+/**
+ * Menu data from <script type="application/ld+json"> blocks (schema.org Menu / Restaurant with hasMenu),
+ * serialized as compact JSON for Gemini. Returns null when there's nothing usable. Never throws.
+ */
+export function extractJsonLdMenu(html: string): string | null {
+  try {
+    const found: unknown[] = [];
+    const walk = (node: unknown, depth: number) => {
+      if (!node || typeof node !== "object" || depth > 12) return;
+      if (Array.isArray(node)) return node.forEach((n) => walk(n, depth + 1));
+      const obj = node as Record<string, unknown>;
+      const types = typesOf(obj);
+      if (types.some((t) => MENU_TYPES.has(t)) || obj.hasMenu || obj.hasMenuSection || obj.hasMenuItem) {
+        found.push(obj); // top-most menu node; its children are serialized with it
+        return;
+      }
+      for (const v of Object.values(obj)) walk(v, depth + 1);
+    };
+
+    const re = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+    for (const m of html.matchAll(re)) {
+      try {
+        walk(JSON.parse(m[1].trim()), 0);
+      } catch {
+        /* malformed block: skip it */
+      }
+    }
+    if (found.length === 0) return null;
+    const text = JSON.stringify(found, (k, v) => (k === "@context" ? undefined : v));
+    if (!/"(MenuItem|hasMenuItem)"/.test(text) || text.length < MIN_TEXT_CHARS) return null;
+    return `Structured menu data (schema.org JSON-LD):\n${text}`.slice(0, MAX_TEXT_CHARS);
+  } catch {
+    return null;
+  }
+}
+
+const JINA_TIMEOUT_MS = 9_000;
+
+/** Rendered-page Markdown from the Jina Reader service. Returns null on any failure. The URL must already be vetted. */
+export async function fetchJinaText(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(`https://r.jina.ai/${encodeURIComponent(url)}`, {
+      headers: { accept: "text/plain" },
+      signal: AbortSignal.timeout(JINA_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const text = (await res.text()).trim();
+    return text.length >= MIN_TEXT_CHARS ? text.slice(0, MAX_TEXT_CHARS) : null;
+  } catch {
+    return null;
+  }
+}
