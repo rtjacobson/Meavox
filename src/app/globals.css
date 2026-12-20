@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/* Meavox brand — see PROJECT_BIBLE.md */
+:root {
+  --navy: #0b1f3a;
+  --gold: #d4af37;
+  --background: #ffffff;
+  --foreground: #0b1f3a;
+}
+
+@theme inline {
+  --color-navy: var(--navy);
+  --color-navy-light: #1c3560;
+  --color-gold: var(--gold);
+  --color-gold-light: #f5e7b8;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Strong, visible focus for keyboard and switch-access users */
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}

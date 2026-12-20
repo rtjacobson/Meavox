@@ -1,0 +1,35 @@
+﻿export type DietaryTag = "GF" | "V" | "Spicy";
+
+export type ImageSource = "ai" | "owner";
+
+export interface MenuItem {
+  id: string;
+  name: string;
+  description: string;
+  /** Base price in dollars. */
+  price: number;
+  /** Optional size options; price is the size's full price. */
+  sizes?: { label: string; price: number }[];
+  tags: DietaryTag[];
+  image_source: ImageSource;
+  image_url: string;
+  category: string;
+  isDrink?: boolean;
+}
+
+export interface OrderLine {
+  key: string;
+  item: MenuItem;
+  qty: number;
+  sizeIndex: number;
+  modifiers: string[];
+}
+
+export const QUICK_MODIFIERS = [
+  "Plain",
+  "No sauce",
+  "Sauce on the side",
+  "Cut in half",
+  "No ice",
+] as const;
+
