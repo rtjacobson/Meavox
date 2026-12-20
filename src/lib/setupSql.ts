@@ -333,6 +333,14 @@ create trigger restaurants_menu_source_guard
   for each row execute function public.restaurants_check_menu_source();
 `;
 
-export const MIGRATION_SQL = `${SETUP_SQL}\n${IMAGES_SQL}\n${AUTH_SQL}\n${ACCESSIBILITY_SQL}\n${ADMIN_SQL}\n${LOCATIONS_SQL}`;
+/** Google Places location fields: address autofill and distance sorting. */
+export const PLACES_SQL = `-- Meavox Google Places location fields (safe to re-run)
+alter table public.restaurants add column if not exists latitude double precision;
+alter table public.restaurants add column if not exists longitude double precision;
+alter table public.restaurants add column if not exists google_place_id text;
+alter table public.restaurants add column if not exists google_maps_url text;
+`;
+
+export const MIGRATION_SQL = `${SETUP_SQL}\n${IMAGES_SQL}\n${AUTH_SQL}\n${ACCESSIBILITY_SQL}\n${ADMIN_SQL}\n${LOCATIONS_SQL}\n${PLACES_SQL}`;
 
 export const SQL_EDITOR_URL = "https://supabase.com/dashboard/project/mpqkjdtfkopiibrsbamo/sql/new";

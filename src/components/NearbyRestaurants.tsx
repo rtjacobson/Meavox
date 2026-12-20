@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Loader2, MapPin, AlertCircle } from "lucide-react";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
+import { formatMiles, getBrowserPosition, haversineMiles, type Coords } from "@/lib/geo";
 
 // The restaurants table shape isn't final yet, so read fields defensively.
 type RestaurantRow = Record<string, unknown> & { id?: string | number };
@@ -20,7 +21,21 @@ type State =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "done"; rows: RestaurantRow[] };
+  | { kind: "done"; rows: RestaurantRow[]; miles: (number | null)[] };
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** Closest first; restaurants without coordinates keep their order at the bottom. */
+function sortByDistance(rows: RestaurantRow[], here: Coords | null) {
+  const withMiles = rows.map((row) => {
+    const lat = num(row.latitude);
+    const lng = num(row.longitude);
+    const miles = here && lat !== null && lng !== null ? haversineMiles(here, { lat, lng }) : null;
+    return { row, miles };
+  });
+  if (here) withMiles.sort((a, b) => (a.miles ?? Infinity) - (b.miles ?? Infinity));
+  return { rows: withMiles.map((x) => x.row), miles: withMiles.map((x) => x.miles) };
+}
 
 export default function NearbyRestaurants() {
   const [state, setState] = useState<State>({ kind: "idle" });
@@ -36,9 +51,20 @@ export default function NearbyRestaurants() {
       return;
     }
     setState({ kind: "loading" });
-    const { data, error } = await supabase.from("restaurants").select("*").limit(25);
-    if (error) setState({ kind: "error", message: error.message });
-    else setState({ kind: "done", rows: (data ?? []) as RestaurantRow[] });
+    // With a location, look at more rows so the closest ones aren't cut off by the limit.
+    const [here, result] = await Promise.all([
+      getBrowserPosition(),
+      supabase.from("restaurants").select("*").limit(500),
+    ]);
+    if (result.error) setState({ kind: "error", message: result.error.message });
+    else {
+      const sorted = sortByDistance((result.data ?? []) as RestaurantRow[], here);
+      setState({
+        kind: "done",
+        rows: here ? sorted.rows : sorted.rows.slice(0, 25),
+        miles: here ? sorted.miles : sorted.miles.slice(0, 25),
+      });
+    }
   }
 
   return (
@@ -94,6 +120,9 @@ export default function NearbyRestaurants() {
                     <p className="text-lg font-bold text-navy">{name}</p>
                     {address && <p className="text-sm text-navy/60">{address}</p>}
                   </div>
+                  {state.miles[i] != null && (
+                    <span className="text-base font-bold text-navy/70">{formatMiles(state.miles[i]!)}</span>
+                  )}
                   <ChevronRight className="h-5 w-5 text-navy/40" aria-hidden />
                 </Link>
               </li>

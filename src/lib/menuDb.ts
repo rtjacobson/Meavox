@@ -31,6 +31,21 @@ const fail = (e: { message: string; code?: string }): never => {
 export const effectiveMenuRestaurantId = (r: { id: string; menu_source_id?: string | null }): string =>
   r.menu_source_id ?? r.id;
 
+/** Google Places details saved on a restaurant. All optional: older restaurants have none. */
+export interface PlaceInfo {
+  latitude: number;
+  longitude: number;
+  googlePlaceId: string;
+  googleMapsUrl: string | null;
+}
+
+const placeColumns = (p?: PlaceInfo | null) =>
+  p ? { latitude: p.latitude, longitude: p.longitude, google_place_id: p.googlePlaceId, google_maps_url: p.googleMapsUrl } : {};
+
+/** True when Postgres/PostgREST says a column doesn't exist yet (the Places migration hasn't been run). */
+const isMissingColumn = (e: { message: string; code?: string }) =>
+  e.code === "42703" || e.code === "PGRST204" || /column .* (does not exist|in the schema cache)/i.test(e.message);
+
 export interface RootRestaurant {
   id: string;
   name: string;
@@ -84,7 +99,12 @@ export async function loadRootRestaurants(): Promise<RootRestaurant[]> {
 }
 
 /** Create another location that shares `rootId`'s menu and photos. Returns the new restaurant id. */
-export async function createLinkedLocation(args: { rootId: string; name: string; address: string }): Promise<string> {
+export async function createLinkedLocation(args: {
+  rootId: string;
+  name: string;
+  address: string;
+  place?: PlaceInfo | null;
+}): Promise<string> {
   const db = client();
   // Always point at the root, even if handed a linked location.
   const { data: src, error: srcErr } = await db
@@ -94,15 +114,14 @@ export async function createLinkedLocation(args: { rootId: string; name: string;
     .maybeSingle();
   if (srcErr) fail(srcErr);
   if (!src) throw new DbError("That restaurant no longer exists.", "missing-root");
-  const { data, error } = await db
-    .from("restaurants")
-    .insert({
-      name: args.name.trim(),
-      address: args.address.trim() || null,
-      menu_source_id: effectiveMenuRestaurantId({ id: String(src.id), menu_source_id: src.menu_source_id as string | null }),
-    })
-    .select("id")
-    .single();
+  const base = {
+    name: args.name.trim(),
+    address: args.address.trim() || null,
+    menu_source_id: effectiveMenuRestaurantId({ id: String(src.id), menu_source_id: src.menu_source_id as string | null }),
+  };
+  const insert = (row: Record<string, unknown>) => db.from("restaurants").insert(row).select("id").single();
+  let { data, error } = await insert({ ...base, ...placeColumns(args.place) });
+  if (error && args.place && isMissingColumn(error)) ({ data, error } = await insert(base));
   if (error) fail(error);
   return String(data!.id);
 }
@@ -125,6 +144,8 @@ export async function publishMenu(args: {
   /** Reuse this restaurant id (set after a partial failure so a retry doesn't duplicate it). */
   knownRestaurantId?: string;
   addToExisting?: boolean;
+  /** Google Places match for the address the user confirmed, if any. */
+  place?: PlaceInfo | null;
 }): Promise<PublishResult> {
   const db = client();
   const name = args.restaurantName.trim();
@@ -146,12 +167,25 @@ export async function publishMenu(args: {
     }
   }
 
-  if (!restaurantId) {
+  // Same Google place already saved (e.g. the address was worded differently)? Treat it as the same restaurant.
+  if (!restaurantId && args.place) {
     const { data, error } = await db
       .from("restaurants")
-      .insert({ name, address: address || null })
-      .select("id")
-      .single();
+      .select("id, menu_source_id")
+      .eq("google_place_id", args.place.googlePlaceId)
+      .limit(1);
+    if (!error && data && data.length > 0) {
+      restaurantId = String(data[0].id);
+      menuRestaurantId = effectiveMenuRestaurantId({ id: restaurantId, menu_source_id: data[0].menu_source_id as string | null });
+      existed = true;
+    }
+  }
+
+  if (!restaurantId) {
+    const base = { name, address: address || null };
+    const insert = (row: Record<string, unknown>) => db.from("restaurants").insert(row).select("id").single();
+    let { data, error } = await insert({ ...base, ...placeColumns(args.place) });
+    if (error && args.place && isMissingColumn(error)) ({ data, error } = await insert(base));
     if (error) fail(error);
     restaurantId = String(data!.id);
   } else if (existed && !args.addToExisting) {
@@ -194,7 +228,7 @@ async function menuIdFor(id: string): Promise<string> {
 }
 
 export async function loadRestaurantMenu(id: string): Promise<{
-  restaurant: { name: string; address: string };
+  restaurant: { name: string; address: string; mapsUrl: string | null };
   items: MenuItem[];
   /** Set when this is a linked location: the root restaurant whose menu & photos it shares. */
   menuSource: { id: string; name: string } | null;
@@ -252,6 +286,7 @@ export async function loadRestaurantMenu(id: string): Promise<{
     restaurant: {
       name: String(rr.name ?? "Restaurant"),
       address: typeof rr.address === "string" ? rr.address : "",
+      mapsUrl: typeof rr.google_maps_url === "string" && rr.google_maps_url ? rr.google_maps_url : null,
     },
     items,
     menuSource,

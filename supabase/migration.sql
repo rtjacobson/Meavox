@@ -313,3 +313,9 @@ drop trigger if exists restaurants_menu_source_guard on public.restaurants;
 create trigger restaurants_menu_source_guard
   before insert or update of menu_source_id on public.restaurants
   for each row execute function public.restaurants_check_menu_source();
+
+-- Meavox Google Places location fields (safe to re-run)
+alter table public.restaurants add column if not exists latitude double precision;
+alter table public.restaurants add column if not exists longitude double precision;
+alter table public.restaurants add column if not exists google_place_id text;
+alter table public.restaurants add column if not exists google_maps_url text;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Megaphone, Check } from "lucide-react";
+import { Megaphone, Check, MapPin } from "lucide-react";
 import MenuCard from "./MenuCard";
 import ItemDetail from "./ItemDetail";
 import ShowServer from "./ShowServer";
@@ -21,7 +21,7 @@ export default function MenuView({
   onItemImage,
   onItemUpdate,
 }: {
-  restaurant: { name: string; address: string };
+  restaurant: { name: string; address: string; mapsUrl?: string | null };
   /** Set for saved restaurants: shows the shared sensory & accessibility card. */
   restaurantId?: string;
   /** Set on a linked location: the root restaurant whose menu & photos it shares. */
@@ -79,6 +79,17 @@ export default function MenuView({
       <div>
         <h1 className="text-2xl font-extrabold text-navy">{restaurant.name}</h1>
         <p className="text-sm text-navy/60">{restaurant.address}</p>
+        {restaurant.mapsUrl && /^https:\/\//.test(restaurant.mapsUrl) && (
+          <a
+            href={restaurant.mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-navy underline"
+          >
+            <MapPin className="h-4 w-4" aria-hidden />
+            Open in Google Maps
+          </a>
+        )}
         {menuSource && (
           <p className="text-sm text-navy/60">
             Sharing menu &amp; photos with{" "}

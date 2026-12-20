@@ -5,6 +5,7 @@ import { Camera, ImagePlus, Link2, Loader2, Plus, Sparkles, X, AlertCircle } fro
 import ReviewEditor from "./ReviewEditor";
 import { downscaleImage } from "@/lib/image";
 import { authHeader } from "@/lib/auth";
+import { getBrowserPosition, type Coords } from "@/lib/geo";
 import { MAX_PAGES, type ParseMenuResponse } from "@/lib/parsedMenu";
 
 interface Photo {
@@ -35,6 +36,16 @@ export default function ScanFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParseMenuResponse | null>(null);
+
+  // Best-effort location for the address lookup. Non-blocking: denied/unavailable just leaves it null.
+  const [coords, setCoords] = useState<Coords | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getBrowserPosition().then((c) => !cancelled && setCoords(c));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const nextId = useRef(1);
   const photosRef = useRef<Photo[]>([]);
@@ -112,7 +123,7 @@ export default function ScanFlow() {
   }
 
   if (parsed) {
-    return <ReviewEditor data={parsed} onBack={() => setParsed(null)} />;
+    return <ReviewEditor data={parsed} coords={coords} onBack={() => setParsed(null)} />;
   }
 
   const full = photos.length >= MAX_PAGES;

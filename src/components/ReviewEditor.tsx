@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Info, Loader2, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Info, Loader2, MapPin, Plus, Trash2, Upload } from "lucide-react";
 import SqlHelp from "./SqlHelp";
 import {
   DbError,
@@ -12,10 +12,13 @@ import {
   loadRootRestaurants,
   normalizeName,
   publishMenu,
+  type PlaceInfo,
   type RootRestaurant,
 } from "@/lib/menuDb";
 import type { ParseMenuResponse, ParsedItem } from "@/lib/parsedMenu";
 import type { DietaryTag } from "@/lib/types";
+import { authHeader } from "@/lib/auth";
+import type { Coords } from "@/lib/geo";
 
 interface EditItem {
   uid: number;
@@ -61,7 +64,24 @@ const itemProblems = (it: EditItem) => ({
 const inputCls =
   "w-full rounded-xl border-2 border-navy/20 bg-white px-3 py-3 text-lg text-navy placeholder:text-navy/40 focus:border-navy";
 
-export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse; onBack: () => void }) {
+/** What /api/places-lookup returns for a match. */
+interface PlaceMatch {
+  placeId: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  mapsUrl: string | null;
+}
+
+export default function ReviewEditor({
+  data,
+  coords,
+  onBack,
+}: {
+  data: ParseMenuResponse;
+  coords?: Coords | null;
+  onBack: () => void;
+}) {
   const router = useRouter();
   const [restaurantName, setRestaurantName] = useState(data.restaurant.name);
   const [address, setAddress] = useState(data.restaurant.address);
@@ -72,6 +92,51 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
   const [existing, setExisting] = useState<{ id: string; count: number } | null>(null);
   // After a partial failure, retry against the restaurant we already created.
   const [createdId, setCreatedId] = useState<string | undefined>();
+
+  // Google Places address lookup (best effort; manual entry always works).
+  const [place, setPlace] = useState<PlaceMatch | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [lookupNote, setLookupNote] = useState<string | null>(null);
+  const addressEdited = useRef(!!data.restaurant.address.trim());
+  const lastQuery = useRef("");
+  const coordsRef = useRef(coords);
+  useEffect(() => {
+    coordsRef.current = coords;
+  }, [coords]);
+
+  const lookupPlace = useCallback(async (query: string, manual: boolean) => {
+    const q = query.trim();
+    if (!q) return;
+    lastQuery.current = q;
+    setLooking(true);
+    setLookupNote(null);
+    try {
+      const c = coordsRef.current;
+      const res = await fetch("/api/places-lookup", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(await authHeader()) },
+        body: JSON.stringify({ query: q, lat: c?.lat, lng: c?.lng }),
+      });
+      const json = await res.json().catch(() => null);
+      const found = (json?.place ?? null) as PlaceMatch | null;
+      if (!found) {
+        if (manual) setLookupNote("Couldn't find that place. You can type the address yourself.");
+        return;
+      }
+      setPlace(found);
+      setAddress(found.address);
+      addressEdited.current = false;
+    } catch {
+      if (manual) setLookupNote("Address lookup isn't available right now. You can type the address yourself.");
+    } finally {
+      setLooking(false);
+    }
+  }, []);
+
+  // Once the restaurant name is known, try to fill in the address (unless the page already gave us one).
+  useEffect(() => {
+    if (!addressEdited.current && data.restaurant.name.trim()) void lookupPlace(data.restaurant.name, false);
+  }, [data.restaurant.name, lookupPlace]);
 
   // Chain detection: does this name match a restaurant that's already in Meavox?
   const [roots, setRoots] = useState<RootRestaurant[]>([]);
@@ -101,13 +166,24 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
     setLinking(true);
     setLinkError(null);
     try {
-      const id = await createLinkedLocation({ rootId: match.id, name: restaurantName, address });
+      const id = await createLinkedLocation({ rootId: match.id, name: restaurantName, address, place: placeInfo });
       router.push(`/r/${id}`);
     } catch (e) {
       setLinkError(e instanceof Error ? e.message : "Couldn't link that location.");
       setLinking(false);
     }
   }
+
+  // Only save Google's coordinates while the address still matches what Google gave us.
+  const placeInfo: PlaceInfo | null =
+    place && address.trim() === place.address
+      ? {
+          latitude: place.latitude,
+          longitude: place.longitude,
+          googlePlaceId: place.placeId,
+          googleMapsUrl: place.mapsUrl,
+        }
+      : null;
 
   const categories = [...new Set(items.map((i) => i.category.trim()).filter(Boolean))];
 
@@ -145,6 +221,7 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
         address,
         knownRestaurantId: createdId,
         addToExisting,
+        place: placeInfo,
         items: items.map((i) => ({
           name: i.name,
           description: i.description,
@@ -213,6 +290,10 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
             className={inputCls}
             value={restaurantName}
             onChange={(e) => setRestaurantName(e.target.value)}
+            onBlur={() => {
+              const q = restaurantName.trim();
+              if (q && q !== lastQuery.current && !addressEdited.current) void lookupPlace(q, false);
+            }}
             aria-invalid={submitted && nameMissing}
           />
           {submitted && nameMissing && <span className="text-red-700">Enter the restaurant name.</span>}
@@ -222,10 +303,32 @@ export default function ReviewEditor({ data, onBack }: { data: ParseMenuResponse
           <input
             className={inputCls}
             value={address}
-            onChange={(e) => setAddress(e.target.value)}
+            onChange={(e) => {
+              setAddress(e.target.value);
+              addressEdited.current = true;
+            }}
             placeholder="Street, city"
           />
+          {looking && (
+            <span className="flex items-center gap-2 font-normal text-navy/70">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              Looking up the address…
+            </span>
+          )}
+          {!looking && placeInfo && (
+            <span className="font-normal text-navy/70">Found on Google Maps. Edit it if it&apos;s not right.</span>
+          )}
+          {lookupNote && <span className="font-normal text-navy/70">{lookupNote}</span>}
         </label>
+        <button
+          type="button"
+          onClick={() => lookupPlace(restaurantName, true)}
+          disabled={looking || !restaurantName.trim()}
+          className="flex min-h-12 w-fit items-center gap-2 rounded-xl border-2 border-navy/30 px-4 text-base font-bold text-navy disabled:opacity-50"
+        >
+          <MapPin className="h-5 w-5" aria-hidden />
+          Find address
+        </button>
       </section>
 
       {match && (

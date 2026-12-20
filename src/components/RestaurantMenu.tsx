@@ -16,7 +16,7 @@ type State =
   | { kind: "missing" }
   | {
       kind: "ready";
-      restaurant: { name: string; address: string };
+      restaurant: { name: string; address: string; mapsUrl: string | null };
       items: MenuItem[];
       menuSource: { id: string; name: string } | null;
       linkedCount: number;
