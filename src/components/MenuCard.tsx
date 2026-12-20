@@ -1,5 +1,6 @@
 import { Camera, Sparkles, Plus, Utensils } from "lucide-react";
 import type { MenuItem } from "@/lib/types";
+import TagPills from "./TagPills";
 import { formatPrice } from "@/lib/sampleMenu";
 
 export function FoodImage({ item, className = "" }: { item: MenuItem; className?: string }) {
@@ -71,7 +72,10 @@ export default function MenuCard({
       >
         <FoodImage item={item} className="aspect-[4/3] w-full" />
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-4 pb-3 pt-12">
-          <span className="text-2xl font-extrabold leading-tight text-white">{item.name}</span>
+          <div className="flex min-w-0 flex-col items-start gap-1.5">
+            <TagPills tags={item.tags} />
+            <span className="text-2xl font-extrabold leading-tight text-white">{item.name}</span>
+          </div>
           <span className="shrink-0 rounded-xl bg-gold px-3 py-1 text-xl font-extrabold text-navy">
             {formatPrice(fromPrice)}
           </span>

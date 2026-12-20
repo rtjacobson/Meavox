@@ -5,14 +5,10 @@ import { Camera, Loader2 } from "lucide-react";
 import SqlHelp from "./SqlHelp";
 import { downscaleImage } from "@/lib/image";
 import { DbError, replaceItemPhoto, updateMenuItem } from "@/lib/menuDb";
+import { DIETARY_TAGS } from "@/lib/dietary";
 import type { DietaryTag, MenuItem } from "@/lib/types";
 
-const ALL_TAGS: { tag: DietaryTag; label: string }[] = [
-  { tag: "GF", label: "GF · Gluten-free" },
-  { tag: "V", label: "V · Vegetarian" },
-  { tag: "VG", label: "VG · Vegan" },
-  { tag: "Spicy", label: "Spicy" },
-];
+const ALL_TAGS = DIETARY_TAGS.map(({ tag, label }) => ({ tag, label: tag === "Spicy" ? label : `${tag} · ${label}` }));
 
 const field = "mt-1 min-h-12 w-full rounded-xl border-2 border-navy/20 bg-white px-3 text-lg text-navy";
 

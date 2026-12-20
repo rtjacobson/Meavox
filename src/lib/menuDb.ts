@@ -2,8 +2,8 @@
 import type { DietaryTag, ImageSource, MenuItem } from "./types";
 import type { ParsedItem } from "./parsedMenu";
 import { awardPoints } from "./points";
+import { VALID_TAGS } from "./dietary";
 
-const VALID_TAGS: DietaryTag[] = ["GF", "V", "VG", "Spicy"];
 
 export class DbError extends Error {
   code?: string;

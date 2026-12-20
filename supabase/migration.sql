@@ -368,3 +368,7 @@ create policy "feedback: admin read" on public.feedback
 drop policy if exists "feedback: admin delete" on public.feedback;
 create policy "feedback: admin delete" on public.feedback
   for delete to authenticated using (public.is_admin());
+
+-- Dietary tags (GF, DF, NF, V, VG, plus the older Spicy) live in menu_items.dietary_tags.
+-- The column already exists on current databases, so this is a safe no-op there and adds it on older ones.
+alter table public.menu_items add column if not exists dietary_tags text[] default '{}';

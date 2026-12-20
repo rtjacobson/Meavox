@@ -16,6 +16,7 @@ import {
   type RootRestaurant,
 } from "@/lib/menuDb";
 import type { ParseMenuResponse, ParsedItem } from "@/lib/parsedMenu";
+import { DIETARY_TAGS } from "@/lib/dietary";
 import type { DietaryTag } from "@/lib/types";
 import { authHeader } from "@/lib/auth";
 import type { Coords } from "@/lib/geo";
@@ -30,12 +31,7 @@ interface EditItem {
   tags: DietaryTag[];
 }
 
-const TAGS: { tag: DietaryTag; label: string }[] = [
-  { tag: "GF", label: "GF" },
-  { tag: "V", label: "V" },
-  { tag: "VG", label: "VG" },
-  { tag: "Spicy", label: "Spicy" },
-];
+const TAGS = DIETARY_TAGS.map(({ tag }) => ({ tag, label: tag }));
 
 let uidCounter = 0;
 const nextUid = () => ++uidCounter;

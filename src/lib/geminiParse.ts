@@ -36,7 +36,7 @@ const RULES = `Rules:
 - One entry per orderable dish or drink. Use the section headings as "category" (e.g. "Starters", "Mains", "Drinks"). If there is no heading, use "Menu".
 - "description": the menu's own description text, or an empty string if there is none. If an item lists several sizes or variants, put them in the description (e.g. "Small $6 / Large $9").
 - "price": a number in dollars, no currency symbol. If an item has several sizes, use the lowest price. Use 0 if the item is free, "market price", "ask server", or has no price.
-- "dietary_tags": only tags the menu itself indicates (symbols, legends, or words like "gluten free", "vegetarian", "vegan", "spicy"). Allowed values: "GF" (gluten-free), "V" (vegetarian), "VG" (vegan), "Spicy". Use an empty array if none.
+- "dietary_tags": only tags the menu itself explicitly marks on that item (labels or symbols such as "GF", "(V)", "VG", "DF", "NF", or a legend that defines a symbol, or words like "gluten free", "vegetarian", "vegan", "dairy free", "nut free", "spicy"). Never infer a tag from the ingredients or the dish name, and never guess. Allowed values: "GF" (gluten-free), "DF" (dairy-free), "NF" (nut-free), "V" (vegetarian), "VG" (vegan), "Spicy". Use an empty array if none.
 - Combine all pages into one list. Do not repeat an item that appears twice.
 - Ignore ads, legal notices, opening hours, reviews, and anything that is not a menu item.`;
 
@@ -71,13 +71,18 @@ const TAG_ALIASES: Record<string, DietaryTag> = {
   gf: "GF",
   "gluten free": "GF",
   "gluten-free": "GF",
+  df: "DF",
+  "dairy free": "DF",
+  "dairy-free": "DF",
+  nf: "NF",
+  "nut free": "NF",
+  "nut-free": "NF",
   v: "V",
   veg: "V",
   vegetarian: "V",
   vg: "VG",
   vegan: "VG",
   spicy: "Spicy",
-  hot: "Spicy",
 };
 
 function normalizeTags(raw: unknown): DietaryTag[] {
