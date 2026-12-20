@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { X, Minus, Plus, Pencil } from "lucide-react";
 import { FoodImage, SourceBadge } from "./MenuCard";
 import ItemEditor from "./ItemEditor";
+import PhotoActions from "./PhotoActions";
 import { formatPrice } from "@/lib/sampleMenu";
 import type { DietaryTag, MenuItem } from "@/lib/types";
 
@@ -114,6 +115,8 @@ export default function ItemDetail({
             ))}
           </div>
         )}
+
+        {onSaved && !item.image_url && <PhotoActions item={item} onSaved={onSaved} />}
 
         {onSaved && (
           <button

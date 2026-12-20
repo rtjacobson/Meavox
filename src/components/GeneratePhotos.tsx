@@ -25,6 +25,7 @@ export default function GeneratePhotos({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(0);
   const [problem, setProblem] = useState<Problem>(null);
+  const [confirming, setConfirming] = useState(false);
   const running = useRef(false);
 
   const missing = items.filter((i) => !i.image_url);
@@ -33,6 +34,7 @@ export default function GeneratePhotos({
   async function run() {
     if (running.current) return;
     running.current = true;
+    setConfirming(false);
     const queue = missing.map((i) => i.id); // snapshot: items finishing mid-run don't shift the count
     setProblem(null);
     setFailed(0);
@@ -75,10 +77,29 @@ export default function GeneratePhotos({
 
   return (
     <div className="flex flex-col gap-3">
-      {missing.length > 0 && (
+      {confirming && !progress && (
+        <div role="alertdialog" aria-label="Confirm batch photo generation" className="rounded-2xl border-2 border-navy bg-white p-4">
+          <p className="text-base font-bold text-navy">
+            Generate all {missing.length} missing AI photos? This uses your Gemini API credits.
+          </p>
+          <div className="mt-3 flex gap-3">
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="min-h-12 flex-1 rounded-xl border-2 border-navy/30 font-bold text-navy"
+            >
+              Cancel
+            </button>
+            <button type="button" onClick={run} className="min-h-12 flex-1 rounded-xl bg-navy font-extrabold text-gold">
+              Generate All
+            </button>
+          </div>
+        </div>
+      )}
+      {missing.length > 0 && !confirming && (
         <button
           type="button"
-          onClick={run}
+          onClick={() => setConfirming(true)}
           disabled={!!progress}
           className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-navy bg-white px-4 text-lg font-extrabold text-navy disabled:opacity-80"
         >
