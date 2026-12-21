@@ -1,4 +1,4 @@
-import { searchPlace } from "@/lib/googlePlaces";
+import { geocodeAddress, searchPlace } from "@/lib/googlePlaces";
 import { requireUser } from "@/lib/serverAuth";
 
 /**
@@ -8,6 +8,10 @@ import { requireUser } from "@/lib/serverAuth";
 export async function POST(request: Request) {
   if (!(await requireUser(request))) return Response.json({ error: "Please sign in." }, { status: 401 });
   const body = await request.json().catch(() => null);
+  if (typeof body?.address === "string") {
+    // Address-only geocoding: { address } -> { coords: { latitude, longitude } | null }
+    return Response.json({ coords: await geocodeAddress(body.address) });
+  }
   const query = typeof body?.query === "string" ? body.query : "";
   if (!query.trim()) return Response.json({ place: null });
   const lat = typeof body?.lat === "number" ? body.lat : undefined;

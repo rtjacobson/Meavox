@@ -35,7 +35,7 @@ export const effectiveMenuRestaurantId = (r: { id: string; menu_source_id?: stri
 export interface PlaceInfo {
   latitude: number;
   longitude: number;
-  googlePlaceId: string;
+  googlePlaceId: string | null;
   googleMapsUrl: string | null;
 }
 
@@ -168,7 +168,7 @@ export async function publishMenu(args: {
   }
 
   // Same Google place already saved (e.g. the address was worded differently)? Treat it as the same restaurant.
-  if (!restaurantId && args.place) {
+  if (!restaurantId && args.place?.googlePlaceId) {
     const { data, error } = await db
       .from("restaurants")
       .select("id, menu_source_id")

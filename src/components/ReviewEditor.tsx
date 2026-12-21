@@ -162,7 +162,12 @@ export default function ReviewEditor({
     setLinking(true);
     setLinkError(null);
     try {
-      const id = await createLinkedLocation({ rootId: match.id, name: restaurantName, address, place: placeInfo });
+      const id = await createLinkedLocation({
+        rootId: match.id,
+        name: restaurantName,
+        address,
+        place: await geocodeIfNeeded(),
+      });
       router.push(`/r/${id}`);
     } catch (e) {
       setLinkError(e instanceof Error ? e.message : "Couldn't link that location.");
@@ -180,6 +185,23 @@ export default function ReviewEditor({
           googleMapsUrl: place.mapsUrl,
         }
       : null;
+
+  /** Typed/pasted address with no Google match: geocode it server-side so distance sorting works. */
+  async function geocodeIfNeeded(): Promise<PlaceInfo | null> {
+    if (placeInfo || !address.trim()) return placeInfo;
+    try {
+      const res = await fetch("/api/places-lookup", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(await authHeader()) },
+        body: JSON.stringify({ address }),
+      });
+      const c = (await res.json().catch(() => null))?.coords as { latitude: number; longitude: number } | null;
+      if (c) return { latitude: c.latitude, longitude: c.longitude, googlePlaceId: null, googleMapsUrl: null };
+    } catch {
+      // best effort: publish without coordinates
+    }
+    return null;
+  }
 
   const categories = [...new Set(items.map((i) => i.category.trim()).filter(Boolean))];
 
@@ -217,7 +239,7 @@ export default function ReviewEditor({
         address,
         knownRestaurantId: createdId,
         addToExisting,
-        place: placeInfo,
+        place: await geocodeIfNeeded(),
         items: items.map((i) => ({
           name: i.name,
           description: i.description,

@@ -81,3 +81,27 @@ export async function searchPlace(args: { query: string; lat?: number; lng?: num
     return null;
   }
 }
+
+/**
+ * Coordinates for a typed/pasted street address. Tries the Geocoding API first, then falls back to a
+ * Places text search on the address (so it works even if only the Places API is enabled on the key).
+ * Returns null when the key is missing, nothing matches, or a request fails.
+ */
+export async function geocodeAddress(address: string): Promise<{ latitude: number; longitude: number } | null> {
+  const key = apiKey();
+  const q = address.trim().slice(0, 300);
+  if (!key || !q) return null;
+  try {
+    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&key=${key}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), cache: "no-store" });
+    if (res.ok) {
+      const json = (await res.json()) as { status?: string; results?: { geometry?: { location?: { lat?: number; lng?: number } } }[] };
+      const loc = json.results?.[0]?.geometry?.location;
+      if (json.status === "OK" && validCoords(loc?.lat, loc?.lng)) return { latitude: loc!.lat!, longitude: loc!.lng! };
+    }
+  } catch {
+    // fall through to Places
+  }
+  const p = await searchPlace({ query: q });
+  return p ? { latitude: p.latitude, longitude: p.longitude } : null;
+}
