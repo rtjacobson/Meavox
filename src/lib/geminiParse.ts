@@ -33,7 +33,7 @@ const INTRO_TEXT =
 const RULES = `Rules:
 - Only include what is actually printed. Never invent items, prices, or descriptions.
 - restaurantName and address: only if visible on the menu, otherwise an empty string.
-- One entry per orderable dish or drink. Use the section headings as "category" (e.g. "Starters", "Mains", "Drinks"). If there is no heading, use "Menu".
+- One entry per orderable dish or drink. Use the section headings as "category" (e.g. "Starters", "Mains", "Drinks"). Copy each heading as printed (do not rename, merge, or invent headings); items under a sub-heading such as "Beer" or "Wine" use that sub-heading. List items in the order they appear on the menu. If there is no heading, use "Menu".
 - "description": the menu's own description text, or an empty string if there is none. If an item lists several sizes or variants, put them in the description (e.g. "Small $6 / Large $9").
 - "price": a number in dollars, no currency symbol. If an item has several sizes, use the lowest price. Use 0 if the item is free, "market price", "ask server", or has no price.
 - "dietary_tags": only tags the menu itself explicitly marks on that item (labels or symbols such as "GF", "(V)", "VG", "DF", "NF", or a legend that defines a symbol, or words like "gluten free", "vegetarian", "vegan", "dairy free", "nut free", "spicy"). Never infer a tag from the ingredients or the dish name, and never guess. Allowed values: "GF" (gluten-free), "DF" (dairy-free), "NF" (nut-free), "V" (vegetarian), "VG" (vegan), "Spicy". Use an empty array if none.

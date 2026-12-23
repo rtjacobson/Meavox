@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Megaphone, Check, MapPin } from "lucide-react";
+import { Megaphone, Check, MapPin, ChevronDown } from "lucide-react";
 import MenuCard from "./MenuCard";
 import ItemDetail from "./ItemDetail";
 import ShowServer from "./ShowServer";
 import GeneratePhotos from "./GeneratePhotos";
 import AccessibilityCard from "./AccessibilityCard";
 import type { MenuItem, OrderLine } from "@/lib/types";
+import { sortCategories } from "@/lib/menuCategoryOrder";
 
 const DEBOUNCE_MS = 400;
 const TOAST_MS = 1800;
@@ -37,6 +38,9 @@ export default function MenuView({
   const [toast, setToast] = useState<string | null>(null);
   const locked = useRef<Set<string>>(new Set());
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [activeCat, setActiveCat] = useState<string | null>(null);
+  const pillBar = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
@@ -72,7 +76,61 @@ export default function MenuView({
     lines.filter((l) => l.item.id === id).reduce((n, l) => n + l.qty, 0);
   const totalCount = lines.reduce((n, l) => n + l.qty, 0);
 
-  const categories = [...new Set(items.map((i) => i.category))];
+  const categories = useMemo(() => sortCategories(items.map((i) => i.category)), [items]);
+  const catId = (cat: string) => `cat-${categories.indexOf(cat)}`;
+  const showPills = categories.length > 1;
+
+  // Highlight the pill for the section currently under the sticky bars.
+  useEffect(() => {
+    if (!showPills) return;
+    function update() {
+      let current = categories[0];
+      for (const cat of categories) {
+        const el = document.getElementById(`cat-${categories.indexOf(cat)}`);
+        if (el && el.getBoundingClientRect().top <= 150) current = cat;
+      }
+      setActiveCat(current);
+    }
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [categories, showPills]);
+
+  // Keep the active pill visible inside the horizontal bar.
+  useEffect(() => {
+    const bar = pillBar.current;
+    if (!bar || !activeCat) return;
+    const pill = bar.querySelector<HTMLElement>(`[data-cat="${CSS.escape(catId(activeCat))}"]`);
+    if (pill) bar.scrollTo({ left: pill.offsetLeft - bar.clientWidth / 2 + pill.clientWidth / 2, behavior: "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCat]);
+
+  function toggle(cat: string) {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(cat)) next.delete(cat);
+      else next.add(cat);
+      return next;
+    });
+  }
+
+  function jumpTo(cat: string) {
+    setCollapsed((prev) => {
+      if (!prev.has(cat)) return prev;
+      const next = new Set(prev);
+      next.delete(cat);
+      return next;
+    });
+    setActiveCat(cat);
+    // Wait a frame so an expanded section has laid out before scrolling.
+    requestAnimationFrame(() =>
+      document.getElementById(catId(cat))?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -107,24 +165,76 @@ export default function MenuView({
 
       {onItemImage && <GeneratePhotos items={items} onImage={onItemImage} />}
 
-      {categories.map((cat) => (
-        <section key={cat} className="flex flex-col gap-3">
-          <h2 className="text-lg font-bold uppercase tracking-wide text-navy/70">{cat}</h2>
-          <div className="grid grid-cols-1 gap-4">
-            {items
-              .filter((i) => i.category === cat)
-              .map((item) => (
-                <MenuCard
-                  key={item.id}
-                  item={item}
-                  count={countFor(item.id)}
-                  onOpen={() => setDetail(item)}
-                  onAdd={() => quickAdd(item)}
-                />
-              ))}
+      {showPills && (
+        <nav
+          aria-label="Menu categories"
+          className="sticky top-16 z-20 -mx-1 rounded-xl bg-white/95 shadow-sm backdrop-blur"
+        >
+          <div
+            ref={pillBar}
+            className="flex gap-2 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {categories.map((cat) => {
+              const active = cat === activeCat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  data-cat={catId(cat)}
+                  onClick={() => jumpTo(cat)}
+                  aria-current={active ? "true" : undefined}
+                  className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border-2 px-4 text-sm font-bold ${
+                    active
+                      ? "border-gold bg-gold text-navy"
+                      : "border-navy/20 bg-white text-navy"
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
           </div>
-        </section>
-      ))}
+        </nav>
+      )}
+
+      {categories.map((cat) => {
+        const open = !collapsed.has(cat);
+        const catItems = items.filter((i) => i.category === cat);
+        return (
+          <section key={cat} id={catId(cat)} className="flex scroll-mt-36 flex-col gap-3">
+            <h2>
+              <button
+                type="button"
+                onClick={() => toggle(cat)}
+                aria-expanded={open}
+                aria-controls={`${catId(cat)}-items`}
+                className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-lg font-bold uppercase tracking-wide text-navy/70"
+              >
+                <span>
+                  {cat} <span className="text-sm font-semibold text-navy/50">({catItems.length})</span>
+                </span>
+                <ChevronDown
+                  className={`h-5 w-5 shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
+                  aria-hidden
+                />
+              </button>
+            </h2>
+            {open && (
+              <div id={`${catId(cat)}-items`} className="grid grid-cols-1 gap-4">
+                {catItems.map((item) => (
+                  <MenuCard
+                    key={item.id}
+                    item={item}
+                    count={countFor(item.id)}
+                    onOpen={() => setDetail(item)}
+                    onAdd={() => quickAdd(item)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
 
       {/* Added-to-order confirmation */}
       <div
