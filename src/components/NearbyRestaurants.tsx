@@ -21,7 +21,30 @@ type State =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "done"; rows: RestaurantRow[]; miles: (number | null)[] };
+  | { kind: "done"; rows: RestaurantRow[]; miles: (number | null)[]; hasLocation: boolean };
+
+type Limit = 5 | 15 | 25 | "all";
+const LIMITS: { value: Limit; label: string }[] = [
+  { value: 5, label: "5 mi" },
+  { value: 15, label: "15 mi" },
+  { value: 25, label: "25 mi" },
+  { value: "all", label: "All" },
+];
+const LIMIT_KEY = "meavox.nearbyLimit";
+const DEFAULT_LIMIT: Limit = 15;
+
+function readLimit(): Limit {
+  if (typeof window === "undefined") return DEFAULT_LIMIT;
+  try {
+    const v = window.localStorage.getItem(LIMIT_KEY);
+    if (v === "all") return "all";
+    const n = Number(v);
+    if (n === 5 || n === 15 || n === 25) return n;
+  } catch {
+    // localStorage unavailable (private mode etc.)
+  }
+  return DEFAULT_LIMIT;
+}
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
@@ -39,6 +62,16 @@ function sortByDistance(rows: RestaurantRow[], here: Coords | null) {
 
 export default function NearbyRestaurants() {
   const [state, setState] = useState<State>({ kind: "idle" });
+  const [limit, setLimit] = useState<Limit>(readLimit);
+
+  function chooseLimit(next: Limit) {
+    setLimit(next);
+    try {
+      window.localStorage.setItem(LIMIT_KEY, String(next));
+    } catch {
+      // ignore
+    }
+  }
 
   async function findNearby() {
     // Stub: real version will use geolocation + Google Places (deduped on google_place_id).
@@ -63,6 +96,7 @@ export default function NearbyRestaurants() {
         kind: "done",
         rows: here ? sorted.rows : sorted.rows.slice(0, 25),
         miles: here ? sorted.miles : sorted.miles.slice(0, 25),
+        hasLocation: !!here,
       });
     }
   }
@@ -105,31 +139,76 @@ export default function NearbyRestaurants() {
         </p>
       )}
 
-      {state.kind === "done" && state.rows.length > 0 && (
-        <ul className="flex flex-col divide-y divide-navy/10 overflow-hidden rounded-2xl border border-navy/15">
-          {state.rows.map((row, i) => {
-            const name = pick(row, ["name", "title"]) ?? "Unnamed restaurant";
-            const address = pick(row, ["address", "formatted_address", "city"]);
-            return (
-              <li key={String(row.id ?? row.google_place_id ?? i)}>
-                <Link
-                  href={row.id != null ? `/r/${row.id}` : "/menu"}
-                  className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-navy/5"
+      {state.kind === "done" && state.rows.length > 0 && (() => {
+        const filtering = state.hasLocation && limit !== "all";
+        const visible = state.rows
+          .map((row, i) => ({ row, miles: state.miles[i] }))
+          .filter((x) => !filtering || (x.miles != null && x.miles <= (limit as number)));
+        return (
+          <>
+            <div role="group" aria-label="Distance limit" className="flex gap-2">
+              {LIMITS.map((l) => {
+                const active = l.value === limit;
+                return (
+                  <button
+                    key={l.label}
+                    type="button"
+                    onClick={() => chooseLimit(l.value)}
+                    aria-pressed={active}
+                    className={`min-h-11 flex-1 rounded-full border-2 px-3 text-base font-bold active:scale-[0.98] ${
+                      active
+                        ? "border-navy bg-navy text-gold"
+                        : "border-navy/30 bg-white text-navy"
+                    }`}
+                  >
+                    {l.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {visible.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 rounded-xl bg-navy/5 p-4 text-center text-navy">
+                <p>
+                  No restaurants within {limit} miles yet. Add one by scanning a menu below, or
+                  widen your search.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => chooseLimit("all")}
+                  className="min-h-11 rounded-full bg-navy px-5 font-bold text-gold active:scale-[0.98]"
                 >
-                  <div className="flex-1">
-                    <p className="text-lg font-bold text-navy">{name}</p>
-                    {address && <p className="text-sm text-navy/60">{address}</p>}
-                  </div>
-                  {state.miles[i] != null && (
-                    <span className="text-base font-bold text-navy/70">{formatMiles(state.miles[i]!)}</span>
-                  )}
-                  <ChevronRight className="h-5 w-5 text-navy/40" aria-hidden />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  Show All
+                </button>
+              </div>
+            ) : (
+              <ul className="flex flex-col divide-y divide-navy/10 overflow-hidden rounded-2xl border border-navy/15">
+                {visible.map(({ row, miles }, i) => {
+                  const name = pick(row, ["name", "title"]) ?? "Unnamed restaurant";
+                  const address = pick(row, ["address", "formatted_address", "city"]);
+                  return (
+                    <li key={String(row.id ?? row.google_place_id ?? i)}>
+                      <Link
+                        href={row.id != null ? `/r/${row.id}` : "/menu"}
+                        className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-navy/5"
+                      >
+                        <div className="flex-1">
+                          <p className="text-lg font-bold text-navy">{name}</p>
+                          {address && <p className="text-sm text-navy/60">{address}</p>}
+                        </div>
+                        {miles != null && (
+                          <span className="text-base font-bold text-navy/70">{formatMiles(miles)}</span>
+                        )}
+                        <ChevronRight className="h-5 w-5 text-navy/40" aria-hidden />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        );
+      })()}
     </section>
   );
 }
