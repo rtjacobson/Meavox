@@ -35,7 +35,7 @@ export function SourceBadge({ source }: { source: MenuItem["image_source"] }) {
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur ${
-        real ? "bg-navy/80 text-gold" : "bg-black/45 text-white/90"
+        real ? "bg-navy/80 text-gold" : "bg-black/60 text-white/90"
       }`}
     >
       {real ? <Camera className="h-3 w-3" aria-hidden /> : <Sparkles className="h-3 w-3" aria-hidden />}

@@ -314,7 +314,7 @@ export default function ScanFlow() {
                 setMenuUrl(e.target.value);
                 setError(null);
               }}
-              className="w-full rounded-xl border-2 border-navy/20 bg-white px-4 py-4 text-lg font-normal text-navy placeholder:text-navy/40 focus:border-navy"
+              className="w-full rounded-xl border-2 border-navy/20 bg-white px-4 py-4 text-lg font-normal text-navy placeholder:text-navy/70 focus:border-navy"
             />
           </label>
           <p className="text-sm text-navy/70">

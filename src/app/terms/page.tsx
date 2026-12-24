@@ -4,7 +4,7 @@ export default function TermsPage() {
   return (
     <article className="flex flex-col gap-4 text-navy">
       <h1 className="text-2xl font-extrabold">Terms of Service</h1>
-      <p className="text-sm text-navy/60">Last updated: December 2026</p>
+      <p className="text-sm text-navy/70">Last updated: December 2026</p>
       <p>By using Meavox you agree to these simple terms.</p>
 
       <h2 className="text-lg font-bold">Community-submitted information</h2>

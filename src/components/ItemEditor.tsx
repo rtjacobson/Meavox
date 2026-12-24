@@ -123,9 +123,9 @@ export default function ItemEditor({
         >
           {busy === "photo" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Camera className="h-5 w-5" aria-hidden />}
           {busy === "photo" ? "Uploading…" : "Upload Real Photo"}
-          <span className="text-xs font-semibold text-gold/70">(+25 pts)</span>
+          <span className="text-xs font-semibold text-gold/80">(+25 pts)</span>
         </button>
-        <p className="mt-2 text-xs text-navy/60">Replaces the current picture right away.</p>
+        <p className="mt-2 text-xs text-navy/70">Replaces the current picture right away.</p>
       </div>
 
       <label className="text-sm font-bold text-navy">
@@ -193,7 +193,7 @@ export default function ItemEditor({
           className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-navy px-3 text-lg font-extrabold text-gold disabled:opacity-60"
         >
           {busy === "save" && <Loader2 className="h-5 w-5 animate-spin" aria-hidden />}
-          Save Changes <span className="text-xs font-semibold text-gold/70">(+10 pts)</span>
+          Save Changes <span className="text-xs font-semibold text-gold/80">(+10 pts)</span>
         </button>
       </div>
     </div>

@@ -112,7 +112,7 @@ export default function SavedList() {
                 <Link href={`/r/${restaurant_id}`} className={linkClass}>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-lg font-bold text-navy">{place!.name}</h3>
-                    {place!.address && <p className="text-sm text-navy/60">{place!.address}</p>}
+                    {place!.address && <p className="text-sm text-navy/70">{place!.address}</p>}
                   </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-navy/40" aria-hidden />
                 </Link>
@@ -132,7 +132,7 @@ export default function SavedList() {
                 <Link href={`/r/${restaurant_id}#item-${menu_item_id}`} className={linkClass}>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-lg font-bold text-navy">{dish!.name}</h3>
-                    <p className="text-sm text-navy/60">
+                    <p className="text-sm text-navy/70">
                       {formatPrice(Number(dish!.price))} · {place!.name}
                     </p>
                   </div>

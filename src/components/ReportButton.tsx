@@ -52,7 +52,7 @@ export default function ReportButton({
       <button
         type="button"
         onClick={() => !loading && setOpen(true)}
-        className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/50 underline underline-offset-2 ${className}`}
+        className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/70 underline underline-offset-2 ${className}`}
       >
         <Flag className="h-4 w-4" aria-hidden />
         Report issue

@@ -175,7 +175,7 @@ export default function MenuView({
           </h1>
           {restaurantId && <FavoriteButton kind="restaurant" id={restaurantId} name={restaurant.name} />}
         </div>
-        <p className="text-sm text-navy/60">{restaurant.address}</p>
+        <p className="text-sm text-navy/70">{restaurant.address}</p>
         {restaurant.mapsUrl && /^https:\/\//.test(restaurant.mapsUrl) && (
           <a
             href={restaurant.mapsUrl}
@@ -188,7 +188,7 @@ export default function MenuView({
           </a>
         )}
         {menuSource && (
-          <p className="text-sm text-navy/60">
+          <p className="text-sm text-navy/70">
             Sharing menu &amp; photos with{" "}
             <Link href={`/r/${menuSource.id}`} className="font-semibold underline">
               {menuSource.name}
@@ -196,7 +196,7 @@ export default function MenuView({
           </p>
         )}
         {ownership?.isLocked && !isManager && (
-          <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-navy/60">
+          <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-navy/70">
             <Lock className="h-4 w-4" aria-hidden />
             Menu managed by owner
           </p>
@@ -277,7 +277,7 @@ export default function MenuView({
                 className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-lg font-bold uppercase tracking-wide text-navy/70"
               >
                 <span>
-                  {cat} <span className="text-sm font-semibold text-navy/50">({catItems.length})</span>
+                  {cat} <span className="text-sm font-semibold text-navy/70">({catItems.length})</span>
                 </span>
                 <ChevronDown
                   className={`h-5 w-5 shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}

@@ -184,7 +184,7 @@ export default function AccessibilityCard({ restaurantId }: { restaurantId: stri
         <HeartHandshake className="h-6 w-6 shrink-0 text-navy" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-extrabold text-navy">Sensory &amp; Accessibility Info</span>
-          <span className="block truncate text-sm text-navy/60">
+          <span className="block truncate text-sm text-navy/70">
             {!loaded ? "Loading…" : known ? summary(shown) : "No info yet. Help other families!"}
           </span>
         </span>
@@ -251,7 +251,7 @@ export default function AccessibilityCard({ restaurantId }: { restaurantId: stri
                       </span>
                     </p>
                   )}
-                  <p className="text-xs text-navy/50">
+                  <p className="text-xs text-navy/70">
                     Shared by the community
                     {record?.updated_at ? `, updated ${new Date(record.updated_at).toLocaleDateString()}` : ""}.
                   </p>
@@ -352,7 +352,7 @@ export default function AccessibilityCard({ restaurantId }: { restaurantId: stri
                       {v ? "Yes" : "No"}
                     </Choice>
                   ))}
-                  <span className="self-center text-sm text-navy/60">Not sure? Leave blank.</span>
+                  <span className="self-center text-sm text-navy/70">Not sure? Leave blank.</span>
                 </div>
               </fieldset>
 
@@ -364,7 +364,7 @@ export default function AccessibilityCard({ restaurantId }: { restaurantId: stri
                   value={draft.restroom_notes}
                   onChange={(e) => setDraft((d) => ({ ...d, restroom_notes: e.target.value }))}
                   placeholder="Changing table, family restroom, roomy stalls…"
-                  className="w-full rounded-xl border-2 border-navy/20 bg-white px-3 py-3 text-base font-normal text-navy placeholder:text-navy/40 focus:border-navy"
+                  className="w-full rounded-xl border-2 border-navy/20 bg-white px-3 py-3 text-base font-normal text-navy placeholder:text-navy/70 focus:border-navy"
                 />
               </label>
 
@@ -376,7 +376,7 @@ export default function AccessibilityCard({ restaurantId }: { restaurantId: stri
                   value={draft.crowd_notes}
                   onChange={(e) => setDraft((d) => ({ ...d, crowd_notes: e.target.value }))}
                   placeholder="Quiet corners, best off-peak times…"
-                  className="w-full rounded-xl border-2 border-navy/20 bg-white px-3 py-3 text-base font-normal text-navy placeholder:text-navy/40 focus:border-navy"
+                  className="w-full rounded-xl border-2 border-navy/20 bg-white px-3 py-3 text-base font-normal text-navy placeholder:text-navy/70 focus:border-navy"
                 />
               </label>
 

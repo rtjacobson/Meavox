@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <article className="flex flex-col gap-4 text-navy">
       <h1 className="text-2xl font-extrabold">Privacy Policy</h1>
-      <p className="text-sm text-navy/60">Last updated: December 2026</p>
+      <p className="text-sm text-navy/70">Last updated: December 2026</p>
       <p>Meavox is free and ad-free. Here is, in plain language, what we keep and why.</p>
 
       <h2 className="text-lg font-bold">What we store</h2>

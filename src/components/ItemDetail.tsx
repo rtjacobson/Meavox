@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, Minus, Plus, Pencil, Lock, LockOpen, Loader2 } from "lucide-react";
+import { X, Minus, Plus, Pencil, Lock, LockOpen, Loader2, Volume2, Square } from "lucide-react";
 import { FoodImage, SourceBadge } from "./MenuCard";
 import ItemEditor from "./ItemEditor";
 import PhotoActions from "./PhotoActions";
@@ -16,6 +16,64 @@ import { ITEM_LOCK_SQL } from "@/lib/setupSql";
 import { TAG_LABELS, TAG_STYLES } from "@/lib/dietary";
 import type { MenuItem } from "@/lib/types";
 
+/** Reads the dish aloud with the browser's built-in voice. Unmounting (or a new item, via `key`) stops it. */
+function ReadAloud({ name, text }: { name: string; text: string }) {
+  const [speaking, setSpeaking] = useState(false);
+  // Also keeps the utterance alive (Chrome can drop its events otherwise) and ignores events from cancelled ones.
+  const current = useRef<SpeechSynthesisUtterance | null>(null);
+  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+
+  function stop() {
+    if (!current.current) return;
+    current.current = null;
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }
+
+  useEffect(() => {
+    if (!supported) return;
+    const cancel = () => {
+      if (!current.current) return;
+      current.current = null;
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+    };
+    // A reload or tab close skips React cleanup, and some browsers keep talking.
+    window.addEventListener("pagehide", cancel);
+    return () => {
+      window.removeEventListener("pagehide", cancel);
+      cancel();
+    };
+  }, [supported]);
+
+  function speak() {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onend = utterance.onerror = () => {
+      if (current.current !== utterance) return;
+      current.current = null;
+      setSpeaking(false);
+    };
+    window.speechSynthesis.cancel();
+    current.current = utterance;
+    window.speechSynthesis.speak(utterance);
+    setSpeaking(true);
+  }
+
+  if (!supported) return null;
+  const Icon = speaking ? Square : Volume2;
+  return (
+    <button
+      type="button"
+      onClick={speaking ? stop : speak}
+      aria-label={speaking ? `Stop reading ${name}` : `Listen: read ${name} aloud`}
+      aria-pressed={speaking}
+      className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-navy/30 px-4 text-sm font-bold text-navy"
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      {speaking ? "Stop" : "Listen"}
+    </button>
+  );
+}
 
 export default function ItemDetail({
   item,
@@ -92,6 +150,17 @@ export default function ItemDetail({
 
   const price = item.sizes ? item.sizes[sizeIndex].price : item.price;
 
+  // Name, price (for the selected size), description, then dietary notes, one sentence each.
+  const spoken = [
+    item.name,
+    price > 0 && [item.sizes?.[sizeIndex].label, formatPrice(price)].filter(Boolean).join(", "),
+    item.description,
+    item.tags.length > 0 && `Dietary notes: ${item.tags.map((t) => TAG_LABELS[t]).join(", ")}`,
+  ]
+    .filter(Boolean)
+    .map((part) => String(part).trim().replace(/[.!?]*$/, "."))
+    .join(" ");
+
   return (
     <div
       role="dialog"
@@ -152,6 +221,7 @@ export default function ItemDetail({
           </p>
         )}
         <p className="mt-3 text-lg text-navy/80">{item.description}</p>
+        <ReadAloud key={item.id} name={item.name} text={spoken} />
 
         {item.tags.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
@@ -193,7 +263,7 @@ export default function ItemDetail({
         )}
 
         {onSaved && !editable && (
-          <p className="mt-8 flex items-center gap-1.5 text-sm font-semibold text-navy/60">
+          <p className="mt-8 flex items-center gap-1.5 text-sm font-semibold text-navy/70">
             <Lock className="h-4 w-4" aria-hidden />
             {canEdit ? "Locked by owner" : "Menu managed by owner"}
           </p>
@@ -206,7 +276,7 @@ export default function ItemDetail({
               if (!user) return setNeedSignIn(true);
               setEditing(true);
             }}
-            className="mt-8 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/50 underline underline-offset-2"
+            className="mt-8 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/70 underline underline-offset-2"
           >
             <Pencil className="h-4 w-4" aria-hidden />
             Edit item / Replace photo
@@ -218,7 +288,7 @@ export default function ItemDetail({
               type="button"
               onClick={toggleLock}
               disabled={lockBusy}
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/50 underline underline-offset-2 disabled:opacity-60"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/70 underline underline-offset-2 disabled:opacity-60"
             >
               {lockBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

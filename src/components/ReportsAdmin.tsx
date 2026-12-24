@@ -72,7 +72,7 @@ export default function ReportsAdmin() {
             </Link>
             {r.item_name && <span className="text-navy/70"> · {r.item_name}</span>}
             {r.note && <p className="mt-1 break-words text-sm">{r.note}</p>}
-            <p className="mt-1 text-xs text-navy/50">{new Date(r.created_at).toLocaleString()}</p>
+            <p className="mt-1 text-xs text-navy/70">{new Date(r.created_at).toLocaleString()}</p>
           </div>
           {del("reports", r.id)}
         </div>
@@ -85,7 +85,7 @@ export default function ReportsAdmin() {
           <div className="min-w-0">
             <p className="break-words">{f.message}</p>
             {f.contact && <p className="mt-1 text-sm text-navy/70">{f.contact}</p>}
-            <p className="mt-1 text-xs text-navy/50">
+            <p className="mt-1 text-xs text-navy/70">
               {f.page} · {new Date(f.created_at).toLocaleString()}
             </p>
           </div>

@@ -173,7 +173,7 @@ export default function ProfileView() {
             return (
               <li
                 key={bn}
-                className={`rounded-2xl p-3 ${earned ? "bg-gold text-navy shadow" : "bg-navy/5 text-navy/60"}`}
+                className={`rounded-2xl p-3 ${earned ? "bg-gold text-navy shadow" : "bg-navy/5 text-navy/70"}`}
               >
                 <Icon className="h-6 w-6" aria-hidden />
                 <p className="mt-1 text-base font-extrabold leading-tight">{bn}</p>
@@ -216,14 +216,14 @@ export default function ProfileView() {
             Add your city below to see contributors near you.
           </p>
         ) : board === null ? (
-          <p className="mt-3 text-sm text-navy/60">Loading…</p>
+          <p className="mt-3 text-sm text-navy/70">Loading…</p>
         ) : board.length === 0 ? (
           <p className="mt-3 rounded-xl bg-navy/5 p-3 text-sm text-navy/80">
             No points here yet. {scope === "local" ? `Be the first in ${savedCity}!` : "Be the first!"}
           </p>
         ) : (
           <>
-            {scope === "local" && <p className="mt-2 text-sm text-navy/60">Points earned in {savedCity}.</p>}
+            {scope === "local" && <p className="mt-2 text-sm text-navy/70">Points earned in {savedCity}.</p>}
             <ol className="mt-3 flex flex-col gap-2">
               {board.map((r, i) => (
                 <li
@@ -239,7 +239,7 @@ export default function ProfileView() {
                       {r.user_id === uid && " (you)"}
                     </span>
                     {(r.city || r.state) && (
-                      <span className="block truncate text-xs text-navy/60">{[r.city, r.state].filter(Boolean).join(", ")}</span>
+                      <span className="block truncate text-xs text-navy/70">{[r.city, r.state].filter(Boolean).join(", ")}</span>
                     )}
                   </span>
                   <span className="font-extrabold text-navy">{r.total_points.toLocaleString()}</span>
@@ -265,7 +265,7 @@ export default function ProfileView() {
                 <li key={`${r.created_at}-${i}`} className="flex items-center gap-3 rounded-2xl bg-navy/5 p-3">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold text-navy">{ACTION_LABEL[r.action] ?? r.action}</span>
-                    <span className="block text-xs text-navy/60">{shortDate(r.created_at)}</span>
+                    <span className="block text-xs text-navy/70">{shortDate(r.created_at)}</span>
                   </span>
                   <span className="shrink-0 rounded-full bg-gold px-3 py-1 text-sm font-extrabold text-navy">
                     +{r.points} pts
@@ -302,7 +302,7 @@ export default function ProfileView() {
             <input className={field} value={stateCode} maxLength={3} onChange={(e) => { setStateCode(e.target.value); setSaved(false); }} autoComplete="address-level1" placeholder="TX" />
           </label>
         </div>
-        <p className="text-xs text-navy/60">Your city decides which local board your future points count toward. Your email is never shown.</p>
+        <p className="text-xs text-navy/70">Your city decides which local board your future points count toward. Your email is never shown.</p>
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-950">{error}</p>}
         {saved && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-900">Saved.</p>}
         <button

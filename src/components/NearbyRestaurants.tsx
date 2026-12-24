@@ -123,7 +123,7 @@ export default function NearbyRestaurants() {
       </button>
 
       {!supabaseConfigured && state.kind === "idle" && (
-        <p className="text-center text-sm text-navy/60">
+        <p className="text-center text-sm text-navy/70">
           Demo mode — connect Supabase to load real restaurants.
         </p>
       )}
@@ -203,7 +203,7 @@ export default function NearbyRestaurants() {
                             {name}
                             {isAdmin && row.is_test === true && <TestBadge />}
                           </h3>
-                          {address && <p className="text-sm text-navy/60">{address}</p>}
+                          {address && <p className="text-sm text-navy/70">{address}</p>}
                         </div>
                         {miles != null && (
                           <span className="text-base font-bold text-navy/70">{formatMiles(miles)}</span>

@@ -85,7 +85,7 @@ export default function RestaurantMenu({ id }: { id: string }) {
           <FavoriteButton kind="restaurant" id={id} name={state.restaurant.name} />
         </div>
         {state.menuSource && (
-          <p className="mt-1 text-sm text-navy/60">
+          <p className="mt-1 text-sm text-navy/70">
             Sharing menu &amp; photos with{" "}
             <Link href={`/r/${state.menuSource.id}`} className="font-semibold underline">
               {state.menuSource.name}

@@ -58,7 +58,7 @@ const itemProblems = (it: EditItem) => ({
 });
 
 const inputCls =
-  "w-full rounded-xl border-2 border-navy/20 bg-white px-3 py-3 text-lg text-navy placeholder:text-navy/40 focus:border-navy";
+  "w-full rounded-xl border-2 border-navy/20 bg-white px-3 py-3 text-lg text-navy placeholder:text-navy/70 focus:border-navy";
 
 /** What /api/places-lookup returns for a match. */
 interface PlaceMatch {
@@ -395,7 +395,7 @@ export default function ReviewEditor({
           return (
             <li key={it.uid} className="rounded-2xl border-2 border-navy/15 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold uppercase tracking-wide text-navy/50">Item {idx + 1}</span>
+                <span className="text-sm font-bold uppercase tracking-wide text-navy/70">Item {idx + 1}</span>
                 <button
                   type="button"
                   onClick={() => remove(it.uid)}
@@ -433,7 +433,7 @@ export default function ReviewEditor({
                   <label className="flex w-32 flex-col gap-1 text-sm font-bold text-navy">
                     Price
                     <span className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-navy/60">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-navy/70">
                         $
                       </span>
                       <input

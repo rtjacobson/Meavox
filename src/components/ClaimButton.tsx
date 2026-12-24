@@ -46,7 +46,7 @@ export default function ClaimButton({ restaurantId, className = "" }: { restaura
 
   if (pending && !open) {
     return (
-      <p role="status" className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/60 ${className}`}>
+      <p role="status" className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/70 ${className}`}>
         <BadgeCheck className="h-4 w-4" aria-hidden />
         Claim pending review
       </p>
@@ -58,7 +58,7 @@ export default function ClaimButton({ restaurantId, className = "" }: { restaura
       <button
         type="button"
         onClick={() => !loading && setOpen(true)}
-        className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/50 underline underline-offset-2 ${className}`}
+        className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/70 underline underline-offset-2 ${className}`}
       >
         <BadgeCheck className="h-4 w-4" aria-hidden />
         Own this restaurant? Claim it

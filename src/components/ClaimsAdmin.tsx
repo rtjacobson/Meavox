@@ -51,7 +51,7 @@ export default function ClaimsAdmin() {
           </Link>
           <p className="break-all text-sm">{c.business_email}</p>
           {c.role_or_note && <p className="mt-1 break-words text-sm text-navy/80">{c.role_or_note}</p>}
-          <p className="mt-1 text-xs text-navy/50">{new Date(c.created_at).toLocaleString()}</p>
+          <p className="mt-1 text-xs text-navy/70">{new Date(c.created_at).toLocaleString()}</p>
           <div className="mt-3 flex gap-3">
             <button
               type="button"

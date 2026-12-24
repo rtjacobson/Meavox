@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 type Mode = "signin" | "signup";
 
 const field =
-  "mt-1 min-h-14 w-full rounded-xl border-2 border-navy/20 bg-white px-4 text-lg font-normal text-navy placeholder:text-navy/40 focus:border-navy";
+  "mt-1 min-h-14 w-full rounded-xl border-2 border-navy/20 bg-white px-4 text-lg font-normal text-navy placeholder:text-navy/70 focus:border-navy";
 
 /** Only allow same-site relative paths as the post-login destination. */
 const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith("//") ? n : "/");
@@ -179,7 +179,7 @@ export default function LoginForm() {
         </button>
       </form>
 
-      <div className="flex items-center gap-3 text-sm font-semibold text-navy/50">
+      <div className="flex items-center gap-3 text-sm font-semibold text-navy/70">
         <span className="h-px flex-1 bg-navy/15" />
         or
         <span className="h-px flex-1 bg-navy/15" />

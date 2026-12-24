@@ -104,7 +104,7 @@ export default function ShowServer({
 
                   <div className="p-4">
                     <p className="text-3xl font-extrabold leading-tight">
-                      {l.qty > 1 && <span className="text-navy/60">{l.qty} × </span>}
+                      {l.qty > 1 && <span className="text-navy/70">{l.qty} × </span>}
                       {l.item.name}
                     </p>
                     {(chosenSize || l.modifiers.length > 0) && (
