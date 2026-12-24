@@ -392,6 +392,28 @@ create table if not exists public.owner_claims (
   created_at timestamptz not null default now(),
   reviewed_at timestamptz
 );
+-- Reconcile an older owner_claims table (e.g. one created with method / proof_url columns). Keeps existing rows.
+alter table public.owner_claims add column if not exists business_email text;
+alter table public.owner_claims add column if not exists role_or_note text;
+alter table public.owner_claims add column if not exists reviewed_at timestamptz;
+do $$
+declare col text;
+begin
+  -- Any legacy column the app doesn't write (method, proof_url, ...) must not block inserts.
+  for col in
+    select column_name from information_schema.columns
+    where table_schema = 'public' and table_name = 'owner_claims' and is_nullable = 'NO'
+      and column_default is null
+      and column_name not in ('id', 'restaurant_id', 'user_id', 'status', 'created_at')
+  loop
+    execute format('alter table public.owner_claims alter column %I drop not null', col);
+  end loop;
+end $$;
+alter table public.owner_claims drop constraint if exists owner_claims_status_check;
+alter table public.owner_claims add constraint owner_claims_status_check
+  check (status in ('pending', 'approved', 'rejected'));
+notify pgrst, 'reload schema';
+
 create unique index if not exists owner_claims_one_pending
   on public.owner_claims (restaurant_id, user_id) where status = 'pending';
 create index if not exists owner_claims_status_idx on public.owner_claims (status, created_at desc);

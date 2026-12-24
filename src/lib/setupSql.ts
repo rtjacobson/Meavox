@@ -411,6 +411,28 @@ create table if not exists public.owner_claims (
   created_at timestamptz not null default now(),
   reviewed_at timestamptz
 );
+-- Reconcile an older owner_claims table (e.g. one created with method / proof_url columns). Keeps existing rows.
+alter table public.owner_claims add column if not exists business_email text;
+alter table public.owner_claims add column if not exists role_or_note text;
+alter table public.owner_claims add column if not exists reviewed_at timestamptz;
+do $$
+declare col text;
+begin
+  -- Any legacy column the app doesn't write (method, proof_url, ...) must not block inserts.
+  for col in
+    select column_name from information_schema.columns
+    where table_schema = 'public' and table_name = 'owner_claims' and is_nullable = 'NO'
+      and column_default is null
+      and column_name not in ('id', 'restaurant_id', 'user_id', 'status', 'created_at')
+  loop
+    execute format('alter table public.owner_claims alter column %I drop not null', col);
+  end loop;
+end $$;
+alter table public.owner_claims drop constraint if exists owner_claims_status_check;
+alter table public.owner_claims add constraint owner_claims_status_check
+  check (status in ('pending', 'approved', 'rejected'));
+notify pgrst, 'reload schema';
+
 create unique index if not exists owner_claims_one_pending
   on public.owner_claims (restaurant_id, user_id) where status = 'pending';
 create index if not exists owner_claims_status_idx on public.owner_claims (status, created_at desc);
@@ -430,17 +452,17 @@ create policy "owner_claims: admin update" on public.owner_claims
 
 -- 3) Helpers (security definer so they can read restaurants regardless of the caller's RLS)
 create or replace function public.can_manage_restaurant(rid uuid)
-returns boolean language sql stable security definer set search_path = public as $
+returns boolean language sql stable security definer set search_path = public as $$
   select public.is_admin()
     or exists (select 1 from public.restaurants r where r.id = rid and r.owner_id = auth.uid());
-$;
+$$;
 grant execute on function public.can_manage_restaurant(uuid) to authenticated;
 
 create or replace function public.can_edit_menu(rid uuid)
-returns boolean language sql stable security definer set search_path = public as $
+returns boolean language sql stable security definer set search_path = public as $$
   select public.can_manage_restaurant(rid)
     or not coalesce((select r.is_locked from public.restaurants r where r.id = rid), false);
-$;
+$$;
 grant execute on function public.can_edit_menu(uuid) to authenticated;
 
 -- 4) Restaurants: replace the open update policy
@@ -451,7 +473,7 @@ create policy "restaurants: update unless locked" on public.restaurants
 
 -- Only admins may change owner_id / is_claimed / is_test; owners may toggle is_locked.
 create or replace function public.restaurants_guard_ownership()
-returns trigger language plpgsql security definer set search_path = public as $
+returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null or public.is_admin() then return new; end if; -- SQL editor / admins
   if new.owner_id is distinct from old.owner_id
@@ -464,7 +486,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 drop trigger if exists restaurants_guard_ownership on public.restaurants;
 create trigger restaurants_guard_ownership before update on public.restaurants
   for each row execute function public.restaurants_guard_ownership();
