@@ -13,6 +13,7 @@ export default function Footer() {
         </Link>
         <FeedbackButton />
       </nav>
+      <p className="text-center text-xs text-navy/50">© 2026 Meavox. All rights reserved.</p>
     </footer>
   );
 }

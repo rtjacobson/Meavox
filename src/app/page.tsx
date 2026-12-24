@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Camera, UtensilsCrossed } from "lucide-react";
+import { Camera } from "lucide-react";
 import PendingClaimsLink from "@/components/PendingClaimsLink";
 import NearbyRestaurants from "@/components/NearbyRestaurants";
 
@@ -26,14 +26,6 @@ export default function Home() {
       >
         <Camera className="h-6 w-6" aria-hidden />
         Scan New Menu (+100 pts)
-      </Link>
-
-      <Link
-        href="/menu"
-        className="flex min-h-12 items-center justify-center gap-2 rounded-xl text-base font-semibold text-navy underline underline-offset-4"
-      >
-        <UtensilsCrossed className="h-5 w-5" aria-hidden />
-        Try the sample menu
       </Link>
     </div>
   );
