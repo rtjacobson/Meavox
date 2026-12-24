@@ -22,7 +22,7 @@ export default function ItemEditor({
   asOwner = false,
 }: {
   item: MenuItem;
-  /** Photo uploads count as official owner photos (verified owner or admin). */
+  /** Photo uploads count as official owner photos (verified owner only). */
   asOwner?: boolean;
   categories: string[];
   onSaved: (updated: MenuItem) => void;

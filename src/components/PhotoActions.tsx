@@ -17,7 +17,7 @@ export default function PhotoActions({
   asOwner = false,
 }: {
   item: MenuItem;
-  /** Uploads count as official owner photos (verified owner or admin). */
+  /** Uploads count as official owner photos (verified owner only). */
   asOwner?: boolean;
   onSaved: (updated: MenuItem) => void;
   onEarned?: (points: number) => void;

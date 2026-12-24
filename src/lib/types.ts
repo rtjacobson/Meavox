@@ -16,6 +16,8 @@ export interface MenuItem {
   image_url: string | null;
   category: string;
   isDrink?: boolean;
+  /** Locked items can be changed only by the verified owner or an admin. */
+  isLocked?: boolean;
 }
 
 export interface OrderLine {

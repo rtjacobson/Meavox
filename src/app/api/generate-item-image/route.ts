@@ -44,12 +44,22 @@ export async function POST(request: Request) {
 
   const { data: item, error: readErr } = await db
     .from("menu_items")
-    .select("id, restaurant_id, name, description, image_url")
+    .select("*") // includes is_locked once that column exists
     .eq("id", itemId)
     .maybeSingle();
   if (readErr) return fail(readErr.message, 500, "db");
   if (!item) return fail("That menu item doesn't exist.", 404);
   if (item.image_url) return Response.json({ imageUrl: item.image_url, reused: true });
+  // Menu and item locks are checked here as well as by row-level security, which the service-role
+  // key bypasses. A locked item needs a manager; otherwise the menu lock decides.
+  const { data: allowed, error: lockErr } = await signedIn.db.rpc(
+    item.is_locked === true ? "can_manage_restaurant" : "can_edit_menu",
+    { rid: item.restaurant_id },
+  );
+  if (lockErr) return fail(`Supabase said: ${lockErr.message}`, 500, "db");
+  if (allowed !== true) {
+    return fail(item.is_locked === true ? "This item is locked by the owner." : "This menu is managed by its owner.", 403);
+  }
 
   // Server-side cap: 5 AI images per user per restaurant (counted from the log, so replacing
   // an AI photo with a real one doesn't free up a slot). Admins bypass it.

@@ -39,7 +39,8 @@ export default function MenuView({
   ownership?: Ownership;
 }) {
   const { isAdmin, user } = useAuth();
-  const isManager = isAdmin || (!!user && !!ownership?.ownerId && ownership.ownerId === user.id);
+  const isOwner = !!user && !!ownership?.ownerId && ownership.ownerId === user.id;
+  const isManager = isAdmin || isOwner;
   const canEdit = !ownership?.isLocked || isManager;
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [showServer, setShowServer] = useState(false);
@@ -291,7 +292,8 @@ export default function MenuView({
           categories={categories}
           restaurantId={onItemUpdate ? restaurantId : undefined}
           canEdit={canEdit}
-          canManage={isManager}
+          isManager={isManager}
+          isOwner={isOwner}
           onSaved={
             onItemUpdate
               ? (u) => {

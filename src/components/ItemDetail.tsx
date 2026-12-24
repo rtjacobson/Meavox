@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Minus, Plus, Pencil, Lock } from "lucide-react";
+import { X, Minus, Plus, Pencil, Lock, LockOpen, Loader2 } from "lucide-react";
 import { FoodImage, SourceBadge } from "./MenuCard";
 import ItemEditor from "./ItemEditor";
 import PhotoActions from "./PhotoActions";
 import SignInPrompt from "./SignInPrompt";
 import ReportButton from "./ReportButton";
+import SqlHelp from "./SqlHelp";
 import { useAuth } from "@/lib/auth";
 import { formatPrice } from "@/lib/sampleMenu";
+import { setItemLocked } from "@/lib/menuDb";
+import { ITEM_LOCK_SQL } from "@/lib/setupSql";
 import { TAG_LABELS, TAG_STYLES } from "@/lib/dietary";
 import type { MenuItem } from "@/lib/types";
 
@@ -21,13 +24,16 @@ export default function ItemDetail({
   categories = [],
   restaurantId,
   canEdit = true,
-  canManage = false,
+  isManager = false,
+  isOwner = false,
 }: {
   item: MenuItem;
   /** False when the menu is locked and the viewer isn't the owner or an admin. */
   canEdit?: boolean;
-  /** Verified owner or admin: photo uploads are saved as official owner photos. */
-  canManage?: boolean;
+  /** Verified owner or admin: may lock the item and edit it while locked. */
+  isManager?: boolean;
+  /** Verified owner of this menu (not merely an admin): photo uploads are saved as owner photos. */
+  isOwner?: boolean;
   onClose: () => void;
   onAdd: (qty: number, sizeIndex: number) => void;
   /** Provided only for saved (database) items; enables "Edit item / Replace photo". */
@@ -53,6 +59,25 @@ export default function ItemDetail({
       window.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
+
+  const [lockBusy, setLockBusy] = useState(false);
+  const [lockError, setLockError] = useState<string | null>(null);
+  const itemLocked = !!item.isLocked && !isManager;
+  const editable = canEdit && !itemLocked;
+
+  async function toggleLock() {
+    if (!onSaved) return;
+    setLockBusy(true);
+    setLockError(null);
+    try {
+      await setItemLocked(item.id, !item.isLocked);
+      onSaved({ ...item, isLocked: !item.isLocked });
+    } catch (e) {
+      setLockError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+    } finally {
+      setLockBusy(false);
+    }
+  }
 
   const price = item.sizes ? item.sizes[sizeIndex].price : item.price;
 
@@ -82,10 +107,10 @@ export default function ItemDetail({
       </div>
 
       <div className="mx-auto w-full max-w-md px-4 py-5">
-        {editing && onSaved ? (
+        {editing && editable && onSaved ? (
           <ItemEditor
             item={item}
-            asOwner={canManage}
+            asOwner={isOwner}
             categories={categories}
             onSaved={onSaved}
             onCancel={() => setEditing(false)}
@@ -99,6 +124,12 @@ export default function ItemDetail({
             {formatPrice(price)}
           </p>
         </div>
+        {item.isLocked && (
+          <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-navy/10 px-2.5 py-1 text-xs font-semibold text-navy/70">
+            <Lock className="h-3 w-3" aria-hidden />
+            Locked item
+          </p>
+        )}
         <p className="mt-3 text-lg text-navy/80">{item.description}</p>
 
         {item.tags.length > 0 && (
@@ -136,17 +167,17 @@ export default function ItemDetail({
           </p>
         )}
 
-        {onSaved && canEdit && !item.image_url && (
-          <PhotoActions item={item} asOwner={canManage} onSaved={onSaved} onEarned={(p) => setEarned((n) => n + p)} />
+        {onSaved && editable && !item.image_url && (
+          <PhotoActions item={item} asOwner={isOwner} onSaved={onSaved} onEarned={(p) => setEarned((n) => n + p)} />
         )}
 
-        {onSaved && !canEdit && (
+        {onSaved && !editable && (
           <p className="mt-8 flex items-center gap-1.5 text-sm font-semibold text-navy/60">
             <Lock className="h-4 w-4" aria-hidden />
-            Menu managed by owner
+            {canEdit ? "Locked by owner" : "Menu managed by owner"}
           </p>
         )}
-        {onSaved && canEdit && (
+        {onSaved && editable && (
           <button
             type="button"
             onClick={() => {
@@ -159,6 +190,26 @@ export default function ItemDetail({
             <Pencil className="h-4 w-4" aria-hidden />
             Edit item / Replace photo
           </button>
+        )}
+        {onSaved && isManager && (
+          <div>
+            <button
+              type="button"
+              onClick={toggleLock}
+              disabled={lockBusy}
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/50 underline underline-offset-2 disabled:opacity-60"
+            >
+              {lockBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : item.isLocked ? (
+                <LockOpen className="h-4 w-4" aria-hidden />
+              ) : (
+                <Lock className="h-4 w-4" aria-hidden />
+              )}
+              {item.isLocked ? "Unlock item" : "Lock item"}
+            </button>
+            {lockError && <SqlHelp message={lockError} sql={ITEM_LOCK_SQL} />}
+          </div>
         )}
         {onSaved && restaurantId && (
           <div>

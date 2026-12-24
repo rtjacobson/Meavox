@@ -288,6 +288,7 @@ export async function loadRestaurantMenu(id: string): Promise<{
       image_url: typeof m.image_url === "string" && m.image_url ? m.image_url : null,
       category,
       isDrink: /drink|beverage/i.test(category),
+      isLocked: m.is_locked === true,
     };
   });
 
@@ -328,6 +329,15 @@ const sameEdits = (a: ItemEdits, b: ItemEdits) =>
   a.category.trim() === b.category.trim() &&
   [...a.tags].sort().join() === [...b.tags].sort().join();
 
+/** The error for an item update that matched no row: the item's lock, if it has one, else `message`. */
+async function blockedItemError(id: string, message: string): Promise<DbError> {
+  // Errors (e.g. the column isn't migrated yet) leave `data` null, so the original message stands.
+  const { data } = await client().from("menu_items").select("is_locked").eq("id", id).maybeSingle();
+  return data?.is_locked === true
+    ? new DbError("This item is locked by the owner.", "locked")
+    : new DbError(message, "rls-update");
+}
+
 /**
  * Save edited text fields. Throws if RLS blocked it (zero rows updated).
  * Returns the points earned (+10 only when something actually changed from `original`).
@@ -346,7 +356,7 @@ export async function updateMenuItem(id: string, e: ItemEdits, original: ItemEdi
     .select("id");
   if (error) fail(error);
   if (!data || data.length === 0) {
-    throw new DbError("Supabase blocked saving the changes (no row was updated).", "rls-update");
+    throw await blockedItemError(id, "Supabase blocked saving the changes (no row was updated).");
   }
   return sameEdits(e, original) ? 0 : awardPoints("item_edit");
 }
@@ -359,7 +369,7 @@ export async function replaceItemPhoto(
   id: string,
   photo: Blob,
   previousSource: ImageSource,
-  /** 'owner' for official photos uploaded by the verified owner / an admin. */
+  /** 'owner' for official photos uploaded by the verified owner. */
   source: ImageSource = "community",
 ): Promise<{ url: string; points: number }> {
   const db = client();
@@ -378,7 +388,7 @@ export async function replaceItemPhoto(
     .select("id");
   if (error) fail(error);
   if (!data || data.length === 0) {
-    throw new DbError("Supabase blocked saving the photo URL (no row was updated).", "rls-update");
+    throw await blockedItemError(id, "Supabase blocked saving the photo URL (no row was updated).");
   }
   const points = source === "community" && previousSource === "ai" ? await awardPoints("real_photo") : 0;
   return { url, points };
@@ -387,6 +397,13 @@ export async function replaceItemPhoto(
 /** Owner or admin (row-level security and a trigger enforce it): lock or unlock the menu for public edits. */
 export async function setRestaurantLocked(id: string, isLocked: boolean): Promise<void> {
   const { data, error } = await client().from("restaurants").update({ is_locked: isLocked }).eq("id", id).select("id");
+  if (error) fail(error);
+  if (!data || data.length === 0) throw new DbError("Supabase blocked the change (no row was updated).", "rls-update");
+}
+
+/** Owner or admin (row-level security enforces it): lock or unlock one item for public edits. */
+export async function setItemLocked(id: string, isLocked: boolean): Promise<void> {
+  const { data, error } = await client().from("menu_items").update({ is_locked: isLocked }).eq("id", id).select("id");
   if (error) fail(error);
   if (!data || data.length === 0) throw new DbError("Supabase blocked the change (no row was updated).", "rls-update");
 }

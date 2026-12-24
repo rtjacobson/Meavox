@@ -1,4 +1,4 @@
-import { Camera, Sparkles, Plus, Utensils } from "lucide-react";
+import { Camera, Sparkles, Plus, Utensils, Lock } from "lucide-react";
 import type { MenuItem } from "@/lib/types";
 import TagPills from "./TagPills";
 import { formatPrice } from "@/lib/sampleMenu";
@@ -82,8 +82,13 @@ export default function MenuCard({
         </div>
       </button>
 
-      <div className="pointer-events-none absolute left-3 top-3">
+      <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5">
         <SourceBadge source={item.image_source} />
+        {item.isLocked && (
+          <span role="img" aria-label="Locked item" className="rounded-full bg-black/45 p-1.5 text-white/90 backdrop-blur">
+            <Lock className="h-3 w-3" aria-hidden />
+          </span>
+        )}
       </div>
 
       {/* Separate add action, top-right */}
