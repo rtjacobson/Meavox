@@ -34,3 +34,12 @@ export const QUICK_MODIFIERS = [
   "No ice",
 ] as const;
 
+/** A row of the `restaurants` table (fields read by the UI). */
+export interface Restaurant {
+  id: string;
+  name: string;
+  address?: string | null;
+  menu_source_id?: string | null;
+  /** Admin-only test record: hidden from everyone but admins. */
+  is_test?: boolean;
+}

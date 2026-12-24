@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, MapPinPlus, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { createLinkedLocation, deleteRestaurant } from "@/lib/menuDb";
+import { createLinkedLocation, deleteRestaurant, setRestaurantTest } from "@/lib/menuDb";
 
 /** Admin-only tools for a saved restaurant. Renders nothing for everyone else. */
 export default function AdminBar({
@@ -14,6 +14,8 @@ export default function AdminBar({
   rootId,
   rootName,
   linkedCount = 0,
+  isTest = false,
+  onTestChange,
 }: {
   restaurantId: string;
   name: string;
@@ -22,6 +24,9 @@ export default function AdminBar({
   rootName: string;
   /** Other locations sharing this restaurant's menu. */
   linkedCount?: number;
+  /** Hidden from non-admins when true. */
+  isTest?: boolean;
+  onTestChange?: (isTest: boolean) => void;
 }) {
   const { isAdmin } = useAuth();
   const router = useRouter();
@@ -32,6 +37,18 @@ export default function AdminBar({
   const [branch, setBranch] = useState("");
   const [street, setStreet] = useState("");
   if (!isAdmin) return null;
+
+  async function toggleTest(next: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      await setRestaurantTest(restaurantId, next);
+      onTestChange?.(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't update the test flag.");
+    }
+    setBusy(false);
+  }
 
   async function addLocation(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +82,16 @@ export default function AdminBar({
       <Link href="/admin/reports" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-navy underline">
         View reports &amp; feedback
       </Link>
+      <label className="mt-1 flex min-h-11 items-center gap-3 text-sm font-bold text-navy">
+        <input
+          type="checkbox"
+          checked={isTest}
+          disabled={busy}
+          onChange={(e) => toggleTest(e.target.checked)}
+          className="h-5 w-5 accent-navy"
+        />
+        Test restaurant (hidden from everyone but admins)
+      </label>
       {confirming ? (
         <div role="alertdialog" aria-label="Confirm delete restaurant" className="mt-2">
           <p className="text-base font-bold text-navy">

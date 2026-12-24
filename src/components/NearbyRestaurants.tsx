@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Loader2, MapPin, AlertCircle } from "lucide-react";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
+import { useAuth } from "@/lib/auth";
+import TestBadge from "./TestBadge";
 import { formatMiles, getBrowserPosition, haversineMiles, type Coords } from "@/lib/geo";
 
 // The restaurants table shape isn't final yet, so read fields defensively.
@@ -61,6 +63,7 @@ function sortByDistance(rows: RestaurantRow[], here: Coords | null) {
 }
 
 export default function NearbyRestaurants() {
+  const { isAdmin } = useAuth();
   const [state, setState] = useState<State>({ kind: "idle" });
   const [limit, setLimit] = useState<Limit>(readLimit);
 
@@ -87,7 +90,8 @@ export default function NearbyRestaurants() {
     // With a location, look at more rows so the closest ones aren't cut off by the limit.
     const [here, result] = await Promise.all([
       getBrowserPosition(),
-      supabase.from("restaurants").select("*").limit(500),
+      // Test restaurants are admin-only.
+      isAdmin ? supabase.from("restaurants").select("*").limit(500) : supabase.from("restaurants").select("*").eq("is_test", false).limit(500),
     ]);
     if (result.error) setState({ kind: "error", message: result.error.message });
     else {
@@ -193,7 +197,10 @@ export default function NearbyRestaurants() {
                         className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-navy/5"
                       >
                         <div className="flex-1">
-                          <p className="text-lg font-bold text-navy">{name}</p>
+                          <p className="flex items-center gap-2 text-lg font-bold text-navy">
+                            {name}
+                            {isAdmin && row.is_test === true && <TestBadge />}
+                          </p>
                           {address && <p className="text-sm text-navy/60">{address}</p>}
                         </div>
                         {miles != null && (

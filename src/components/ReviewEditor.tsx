@@ -18,7 +18,7 @@ import {
 import type { ParseMenuResponse, ParsedItem } from "@/lib/parsedMenu";
 import { DIETARY_TAGS } from "@/lib/dietary";
 import type { DietaryTag } from "@/lib/types";
-import { authHeader } from "@/lib/auth";
+import { authHeader, useAuth } from "@/lib/auth";
 import type { Coords } from "@/lib/geo";
 
 interface EditItem {
@@ -135,19 +135,21 @@ export default function ReviewEditor({
   }, [data.restaurant.name, lookupPlace]);
 
   // Chain detection: does this name match a restaurant that's already in Meavox?
+  const { isAdmin, profileReady } = useAuth();
   const [roots, setRoots] = useState<RootRestaurant[]>([]);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [linking, setLinking] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    loadRootRestaurants()
+    if (!profileReady) return;
+    loadRootRestaurants(isAdmin)
       .then((r) => !cancelled && setRoots(r))
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isAdmin, profileReady]);
   const match = useMemo(() => {
     const m = findMatchingRoot(restaurantName, roots);
     if (!m || dismissed.includes(m.id)) return null;

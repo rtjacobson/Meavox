@@ -12,6 +12,8 @@ interface AuthState {
   displayName: string | null;
   /** True for admin accounts (profiles.is_admin). Only hides UI; the server and RLS enforce it. */
   isAdmin: boolean;
+  /** False while the signed-in user's profile (and so is_admin) is still loading. */
+  profileReady: boolean;
   /** Lets the profile page update the name shown in the top bar right after saving. */
   setDisplayName: (name: string | null) => void;
   signOut: () => Promise<void>;
@@ -22,6 +24,7 @@ const AuthContext = createContext<AuthState>({
   loading: true,
   displayName: null,
   isAdmin: false,
+  profileReady: false,
   setDisplayName: () => {},
   signOut: async () => {},
 });
@@ -70,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const displayName = uid && named?.uid === uid ? named.name : null;
   const isAdmin = !!uid && named?.uid === uid && named.admin;
+  const profileReady = !loading && (!uid || named?.uid === uid);
   const setDisplayName = (name: string | null) =>
     uid && setNamed({ uid, name: name?.trim() || null, admin: named?.uid === uid && named.admin });
 
@@ -77,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase?.auth.signOut();
   };
 
-  return <AuthContext.Provider value={{ user, loading, displayName, isAdmin, setDisplayName, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, displayName, isAdmin, profileReady, setDisplayName, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

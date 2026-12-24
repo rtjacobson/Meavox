@@ -9,6 +9,7 @@ import SqlHelp from "./SqlHelp";
 import AdminBar from "./AdminBar";
 import ReportButton from "./ReportButton";
 import { loadRestaurantMenu } from "@/lib/menuDb";
+import { useAuth } from "@/lib/auth";
 import type { MenuItem } from "@/lib/types";
 
 type State =
@@ -17,14 +18,15 @@ type State =
   | { kind: "missing" }
   | {
       kind: "ready";
-      restaurant: { name: string; address: string; mapsUrl: string | null };
+      restaurant: { name: string; address: string; mapsUrl: string | null; isTest: boolean };
       items: MenuItem[];
       menuSource: { id: string; name: string } | null;
       linkedCount: number;
     };
 
 export default function RestaurantMenu({ id }: { id: string }) {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const { isAdmin, profileReady } = useAuth();
+  const [loaded, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +41,12 @@ export default function RestaurantMenu({ id }: { id: string }) {
     };
   }, [id]);
 
-  if (state.kind === "loading") {
+  const setTest = (isTest: boolean) =>
+    setState((prev) => (prev.kind === "ready" ? { ...prev, restaurant: { ...prev.restaurant, isTest } } : prev));
+  let state: State = loaded;
+  // Test restaurants look exactly like a missing one to non-admins.
+  if (state.kind === "ready" && state.restaurant.isTest && profileReady && !isAdmin) state = { kind: "missing" };
+  if (state.kind === "loading" || (state.kind === "ready" && state.restaurant.isTest && !profileReady)) {
     return (
       <div className="flex items-center justify-center gap-3 py-20 text-lg font-semibold text-navy/70">
         <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
@@ -87,6 +94,8 @@ export default function RestaurantMenu({ id }: { id: string }) {
             rootId={state.menuSource?.id ?? id}
             rootName={state.menuSource?.name ?? state.restaurant.name}
             linkedCount={state.linkedCount}
+            isTest={state.restaurant.isTest}
+            onTestChange={setTest}
           />
         </div>
       </div>
@@ -116,6 +125,8 @@ export default function RestaurantMenu({ id }: { id: string }) {
           rootId={state.menuSource?.id ?? id}
           rootName={state.menuSource?.name ?? state.restaurant.name}
           linkedCount={state.linkedCount}
+          isTest={state.restaurant.isTest}
+          onTestChange={setTest}
         />
       </div>
     </>

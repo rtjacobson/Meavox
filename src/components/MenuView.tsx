@@ -8,6 +8,8 @@ import ItemDetail from "./ItemDetail";
 import ShowServer from "./ShowServer";
 import GeneratePhotos from "./GeneratePhotos";
 import AccessibilityCard from "./AccessibilityCard";
+import TestBadge from "./TestBadge";
+import { useAuth } from "@/lib/auth";
 import type { MenuItem, OrderLine } from "@/lib/types";
 import { sortCategories } from "@/lib/menuCategoryOrder";
 
@@ -22,7 +24,7 @@ export default function MenuView({
   onItemImage,
   onItemUpdate,
 }: {
-  restaurant: { name: string; address: string; mapsUrl?: string | null };
+  restaurant: { name: string; address: string; mapsUrl?: string | null; isTest?: boolean };
   /** Set for saved restaurants: shows the shared sensory & accessibility card. */
   restaurantId?: string;
   /** Set on a linked location: the root restaurant whose menu & photos it shares. */
@@ -32,6 +34,7 @@ export default function MenuView({
   /** Set for saved menus: lets the detail view edit an item and replace its photo. */
   onItemUpdate?: (updated: MenuItem) => void;
 }) {
+  const { isAdmin } = useAuth();
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [showServer, setShowServer] = useState(false);
   const [detail, setDetail] = useState<MenuItem | null>(null);
@@ -135,7 +138,10 @@ export default function MenuView({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-2xl font-extrabold text-navy">{restaurant.name}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-extrabold text-navy">
+          {restaurant.name}
+          {isAdmin && restaurant.isTest && <TestBadge />}
+        </h1>
         <p className="text-sm text-navy/60">{restaurant.address}</p>
         {restaurant.mapsUrl && /^https:\/\//.test(restaurant.mapsUrl) && (
           <a

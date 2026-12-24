@@ -84,12 +84,10 @@ export function findMatchingRoot(name: string, roots: RootRestaurant[]): RootRes
 }
 
 /** All root restaurants (not linked locations). Returns [] if the column isn't migrated yet. */
-export async function loadRootRestaurants(): Promise<RootRestaurant[]> {
-  const { data, error } = await client()
-    .from("restaurants")
-    .select("id, name, address")
-    .is("menu_source_id", null)
-    .limit(2000);
+export async function loadRootRestaurants(includeTest = false): Promise<RootRestaurant[]> {
+  let q = client().from("restaurants").select("id, name, address").is("menu_source_id", null);
+  if (!includeTest) q = q.eq("is_test", false);
+  const { data, error } = await q.limit(2000);
   if (error) return [];
   return ((data ?? []) as Row[]).map((r) => ({
     id: String(r.id),
@@ -228,7 +226,7 @@ async function menuIdFor(id: string): Promise<string> {
 }
 
 export async function loadRestaurantMenu(id: string): Promise<{
-  restaurant: { name: string; address: string; mapsUrl: string | null };
+  restaurant: { name: string; address: string; mapsUrl: string | null; isTest: boolean };
   items: MenuItem[];
   /** Set when this is a linked location: the root restaurant whose menu & photos it shares. */
   menuSource: { id: string; name: string } | null;
@@ -287,6 +285,7 @@ export async function loadRestaurantMenu(id: string): Promise<{
       name: String(rr.name ?? "Restaurant"),
       address: typeof rr.address === "string" ? rr.address : "",
       mapsUrl: typeof rr.google_maps_url === "string" && rr.google_maps_url ? rr.google_maps_url : null,
+      isTest: rr.is_test === true,
     },
     items,
     menuSource,
@@ -363,6 +362,13 @@ export async function replaceItemPhoto(
   }
   const points = previousSource === "ai" ? await awardPoints("real_photo") : 0;
   return { url, points };
+}
+
+/** Admin only: mark or unmark a restaurant as a hidden test record. */
+export async function setRestaurantTest(id: string, isTest: boolean): Promise<void> {
+  const { data, error } = await client().from("restaurants").update({ is_test: isTest }).eq("id", id).select("id");
+  if (error) fail(error);
+  if (!data || data.length === 0) throw new DbError("Supabase blocked the change (no row was updated).", "rls-update");
 }
 
 /** Admin only (row-level security enforces it): delete a restaurant and, with it, its menu items. */
