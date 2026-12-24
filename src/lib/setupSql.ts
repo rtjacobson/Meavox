@@ -416,22 +416,39 @@ alter table public.owner_claims add column if not exists business_email text;
 alter table public.owner_claims add column if not exists role_or_note text;
 alter table public.owner_claims add column if not exists reviewed_at timestamptz;
 do $$
-declare col text;
+declare r record;
 begin
   -- Any legacy column the app doesn't write (method, proof_url, ...) must not block inserts.
-  for col in
+  for r in
     select column_name from information_schema.columns
     where table_schema = 'public' and table_name = 'owner_claims' and is_nullable = 'NO'
       and column_default is null
       and column_name not in ('id', 'restaurant_id', 'user_id', 'status', 'created_at')
   loop
-    execute format('alter table public.owner_claims alter column %I drop not null', col);
+    execute format('alter table public.owner_claims alter column %I drop not null', r.column_name);
+  end loop;
+  -- Drop every legacy foreign key (e.g. user_id -> profiles); they are re-added below.
+  for r in
+    select conname from pg_constraint where conrelid = 'public.owner_claims'::regclass and contype = 'f'
+  loop
+    execute format('alter table public.owner_claims drop constraint %I', r.conname);
+  end loop;
+  -- Drop legacy policies (permissive policies OR together) and user triggers; ours are re-created below.
+  for r in select policyname from pg_policies where schemaname = 'public' and tablename = 'owner_claims' loop
+    execute format('drop policy %I on public.owner_claims', r.policyname);
+  end loop;
+  for r in select tgname from pg_trigger where tgrelid = 'public.owner_claims'::regclass and not tgisinternal loop
+    execute format('drop trigger %I on public.owner_claims', r.tgname);
   end loop;
 end $$;
+-- NOT VALID: new rows are checked; any old orphaned rows don't block the migration.
+alter table public.owner_claims add constraint owner_claims_user_id_fkey
+  foreign key (user_id) references auth.users(id) on delete cascade not valid;
+alter table public.owner_claims add constraint owner_claims_restaurant_id_fkey
+  foreign key (restaurant_id) references public.restaurants(id) on delete cascade not valid;
 alter table public.owner_claims drop constraint if exists owner_claims_status_check;
 alter table public.owner_claims add constraint owner_claims_status_check
   check (status in ('pending', 'approved', 'rejected'));
-notify pgrst, 'reload schema';
 
 create unique index if not exists owner_claims_one_pending
   on public.owner_claims (restaurant_id, user_id) where status = 'pending';
@@ -500,6 +517,8 @@ create policy "menu_items: insert unless locked" on public.menu_items
 drop policy if exists "menu_items: update unless locked" on public.menu_items;
 create policy "menu_items: update unless locked" on public.menu_items
   for update to authenticated using (public.can_edit_menu(restaurant_id)) with check (public.can_edit_menu(restaurant_id));
+
+notify pgrst, 'reload schema';
 `;
 
 export const MIGRATION_SQL = `${SETUP_SQL}\n${IMAGES_SQL}\n${AUTH_SQL}\n${ACCESSIBILITY_SQL}\n${ADMIN_SQL}\n${LOCATIONS_SQL}\n${PLACES_SQL}\n${REPORTS_SQL}\n${OWNERSHIP_SQL}`;
