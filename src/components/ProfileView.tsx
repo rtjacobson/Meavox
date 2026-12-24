@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Award, Camera, ChefHat, History, Loader2, LogOut, Pencil, Trophy, Utensils, type LucideIcon } from "lucide-react";
 import SqlHelp from "./SqlHelp";
+import PendingClaimsLink from "./PendingClaimsLink";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { MIGRATION_SQL } from "@/lib/setupSql";
@@ -160,6 +161,8 @@ export default function ProfileView() {
           +100 per menu · +25 per real photo · +10 per item fix or accessibility note
         </p>
       </section>
+
+      <PendingClaimsLink variant="card" />
 
       <section aria-labelledby="badges-h">
         <h2 id="badges-h" className="text-lg font-extrabold text-navy">Your badges</h2>

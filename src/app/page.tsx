@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Camera, UtensilsCrossed } from "lucide-react";
+import PendingClaimsLink from "@/components/PendingClaimsLink";
 import NearbyRestaurants from "@/components/NearbyRestaurants";
 
 export default function Home() {
@@ -14,6 +15,8 @@ export default function Home() {
           menu — free, no ads, built by diners like you.
         </p>
       </section>
+
+      <PendingClaimsLink variant="banner" />
 
       <NearbyRestaurants />
 

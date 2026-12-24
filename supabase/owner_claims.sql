@@ -2,6 +2,20 @@
 
 -- 1) Ownership / lock columns on restaurants
 alter table public.restaurants add column if not exists owner_id uuid references auth.users(id) on delete set null;
+-- Legacy installs may point owner_id at profiles; re-point it at auth.users (NOT VALID: old rows don't block it).
+do $$
+declare r record;
+begin
+  for r in
+    select c.conname from pg_constraint c
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+    where c.conrelid = 'public.restaurants'::regclass and c.contype = 'f' and a.attname = 'owner_id'
+  loop
+    execute format('alter table public.restaurants drop constraint %I', r.conname);
+  end loop;
+end $$;
+alter table public.restaurants add constraint restaurants_owner_id_fkey
+  foreign key (owner_id) references auth.users(id) on delete set null not valid;
 alter table public.restaurants add column if not exists is_claimed boolean not null default false;
 alter table public.restaurants add column if not exists is_locked boolean not null default false;
 alter table public.restaurants add column if not exists is_test boolean not null default false;
