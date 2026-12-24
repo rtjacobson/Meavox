@@ -14,8 +14,11 @@ export default function PhotoActions({
   item,
   onSaved,
   onEarned,
+  asOwner = false,
 }: {
   item: MenuItem;
+  /** Uploads count as official owner photos (verified owner or admin). */
+  asOwner?: boolean;
   onSaved: (updated: MenuItem) => void;
   onEarned?: (points: number) => void;
 }) {
@@ -70,9 +73,9 @@ export default function PhotoActions({
     setBusy("real");
     setError(null);
     try {
-      const { url, points } = await replaceItemPhoto(item.id, await compressImage(file, "dish"), item.image_source);
+      const { url, points } = await replaceItemPhoto(item.id, await compressImage(file, "dish"), item.image_source, asOwner ? "owner" : "community");
       if (points > 0) onEarned?.(points);
-      onSaved({ ...item, image_url: url, image_source: "community" });
+      onSaved({ ...item, image_url: url, image_source: asOwner ? "owner" : "community" });
     } catch (e) {
       const code = e instanceof DbError ? e.code : undefined;
       setError({

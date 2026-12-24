@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Megaphone, Check, MapPin, ChevronDown } from "lucide-react";
+import { Megaphone, Check, MapPin, ChevronDown, Lock } from "lucide-react";
 import MenuCard from "./MenuCard";
 import ItemDetail from "./ItemDetail";
 import ShowServer from "./ShowServer";
@@ -10,6 +10,7 @@ import GeneratePhotos from "./GeneratePhotos";
 import AccessibilityCard from "./AccessibilityCard";
 import TestBadge from "./TestBadge";
 import { useAuth } from "@/lib/auth";
+import type { Ownership } from "@/lib/menuDb";
 import type { MenuItem, OrderLine } from "@/lib/types";
 import { sortCategories } from "@/lib/menuCategoryOrder";
 
@@ -23,6 +24,7 @@ export default function MenuView({
   items,
   onItemImage,
   onItemUpdate,
+  ownership,
 }: {
   restaurant: { name: string; address: string; mapsUrl?: string | null; isTest?: boolean };
   /** Set for saved restaurants: shows the shared sensory & accessibility card. */
@@ -33,8 +35,12 @@ export default function MenuView({
   onItemImage?: (id: string, url: string) => void;
   /** Set for saved menus: lets the detail view edit an item and replace its photo. */
   onItemUpdate?: (updated: MenuItem) => void;
+  /** Owner / lock state of this menu; locked menus hide public edit controls. */
+  ownership?: Ownership;
 }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  const isManager = isAdmin || (!!user && !!ownership?.ownerId && ownership.ownerId === user.id);
+  const canEdit = !ownership?.isLocked || isManager;
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [showServer, setShowServer] = useState(false);
   const [detail, setDetail] = useState<MenuItem | null>(null);
@@ -162,6 +168,12 @@ export default function MenuView({
             </Link>
           </p>
         )}
+        {ownership?.isLocked && !isManager && (
+          <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-navy/60">
+            <Lock className="h-4 w-4" aria-hidden />
+            Menu managed by owner
+          </p>
+        )}
         <p className="mt-2 text-sm text-navy/70">
           Tap a photo for details. Tap <span className="font-bold">+</span> to add one to your order.
         </p>
@@ -169,7 +181,7 @@ export default function MenuView({
 
       {restaurantId && <AccessibilityCard restaurantId={restaurantId} />}
 
-      {onItemImage && <GeneratePhotos items={items} onImage={onItemImage} />}
+      {onItemImage && canEdit && <GeneratePhotos items={items} onImage={onItemImage} />}
 
       {showPills && (
         <nav
@@ -278,6 +290,8 @@ export default function MenuView({
           item={detail}
           categories={categories}
           restaurantId={onItemUpdate ? restaurantId : undefined}
+          canEdit={canEdit}
+          canManage={isManager}
           onSaved={
             onItemUpdate
               ? (u) => {

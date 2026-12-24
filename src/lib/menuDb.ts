@@ -225,8 +225,18 @@ async function menuIdFor(id: string): Promise<string> {
   return data ? effectiveMenuRestaurantId({ id, menu_source_id: data.menu_source_id as string | null }) : id;
 }
 
+/** Ownership state of the restaurant whose menu is shown (the root, for a linked location). */
+export interface Ownership {
+  /** Restaurant id that owns the menu, claim and lock. */
+  restaurantId: string;
+  ownerId: string | null;
+  isClaimed: boolean;
+  isLocked: boolean;
+}
+
 export async function loadRestaurantMenu(id: string): Promise<{
   restaurant: { name: string; address: string; mapsUrl: string | null; isTest: boolean };
+  ownership: Ownership;
   items: MenuItem[];
   /** Set when this is a linked location: the root restaurant whose menu & photos it shares. */
   menuSource: { id: string; name: string } | null;
@@ -242,8 +252,10 @@ export async function loadRestaurantMenu(id: string): Promise<{
   const menuId = effectiveMenuRestaurantId({ id, menu_source_id: (r as Row).menu_source_id as string | null | undefined });
   let menuSource: { id: string; name: string } | null = null;
   let linkedCount = 0;
+  let ownerRow: Row = r as Row;
   if (menuId !== id) {
-    const { data: root } = await db.from("restaurants").select("name").eq("id", menuId).maybeSingle();
+    const { data: root } = await db.from("restaurants").select("*").eq("id", menuId).maybeSingle();
+    if (root) ownerRow = root as Row;
     menuSource = { id: menuId, name: String((root as Row | null)?.name ?? "the main restaurant") };
   } else {
     const { count } = await db
@@ -286,6 +298,12 @@ export async function loadRestaurantMenu(id: string): Promise<{
       address: typeof rr.address === "string" ? rr.address : "",
       mapsUrl: typeof rr.google_maps_url === "string" && rr.google_maps_url ? rr.google_maps_url : null,
       isTest: rr.is_test === true,
+    },
+    ownership: {
+      restaurantId: menuId,
+      ownerId: typeof ownerRow.owner_id === "string" ? ownerRow.owner_id : null,
+      isClaimed: ownerRow.is_claimed === true,
+      isLocked: ownerRow.is_locked === true,
     },
     items,
     menuSource,
@@ -341,6 +359,8 @@ export async function replaceItemPhoto(
   id: string,
   photo: Blob,
   previousSource: ImageSource,
+  /** 'owner' for official photos uploaded by the verified owner / an admin. */
+  source: ImageSource = "community",
 ): Promise<{ url: string; points: number }> {
   const db = client();
   const ext = photo.type.includes("png") ? "png" : photo.type.includes("webp") ? "webp" : "jpg";
@@ -353,15 +373,22 @@ export async function replaceItemPhoto(
   const url = db.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
   const { data, error } = await db
     .from("menu_items")
-    .update({ image_url: url, image_source: "community" })
+    .update({ image_url: url, image_source: source })
     .eq("id", id)
     .select("id");
   if (error) fail(error);
   if (!data || data.length === 0) {
     throw new DbError("Supabase blocked saving the photo URL (no row was updated).", "rls-update");
   }
-  const points = previousSource === "ai" ? await awardPoints("real_photo") : 0;
+  const points = source === "community" && previousSource === "ai" ? await awardPoints("real_photo") : 0;
   return { url, points };
+}
+
+/** Owner or admin (row-level security and a trigger enforce it): lock or unlock the menu for public edits. */
+export async function setRestaurantLocked(id: string, isLocked: boolean): Promise<void> {
+  const { data, error } = await client().from("restaurants").update({ is_locked: isLocked }).eq("id", id).select("id");
+  if (error) fail(error);
+  if (!data || data.length === 0) throw new DbError("Supabase blocked the change (no row was updated).", "rls-update");
 }
 
 /** Admin only: mark or unmark a restaurant as a hidden test record. */

@@ -82,6 +82,9 @@ export default function AdminBar({
       <Link href="/admin/reports" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-navy underline">
         View reports &amp; feedback
       </Link>
+      <Link href="/admin/claims" className="mt-1 flex min-h-11 items-center text-sm font-bold text-navy underline">
+        Review owner claims
+      </Link>
       <label className="mt-1 flex min-h-11 items-center gap-3 text-sm font-bold text-navy">
         <input
           type="checkbox"

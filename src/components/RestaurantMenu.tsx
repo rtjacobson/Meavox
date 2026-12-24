@@ -8,7 +8,9 @@ import AccessibilityCard from "./AccessibilityCard";
 import SqlHelp from "./SqlHelp";
 import AdminBar from "./AdminBar";
 import ReportButton from "./ReportButton";
-import { loadRestaurantMenu } from "@/lib/menuDb";
+import ClaimButton from "./ClaimButton";
+import OwnerControls from "./OwnerControls";
+import { loadRestaurantMenu, type Ownership } from "@/lib/menuDb";
 import { useAuth } from "@/lib/auth";
 import type { MenuItem } from "@/lib/types";
 
@@ -19,13 +21,14 @@ type State =
   | {
       kind: "ready";
       restaurant: { name: string; address: string; mapsUrl: string | null; isTest: boolean };
+      ownership: Ownership;
       items: MenuItem[];
       menuSource: { id: string; name: string } | null;
       linkedCount: number;
     };
 
 export default function RestaurantMenu({ id }: { id: string }) {
-  const { isAdmin, profileReady } = useAuth();
+  const { isAdmin, profileReady, user } = useAuth();
   const [loaded, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
@@ -43,6 +46,8 @@ export default function RestaurantMenu({ id }: { id: string }) {
 
   const setTest = (isTest: boolean) =>
     setState((prev) => (prev.kind === "ready" ? { ...prev, restaurant: { ...prev.restaurant, isTest } } : prev));
+  const setLocked = (isLocked: boolean) =>
+    setState((prev) => (prev.kind === "ready" ? { ...prev, ownership: { ...prev.ownership, isLocked } } : prev));
   let state: State = loaded;
   // Test restaurants look exactly like a missing one to non-admins.
   if (state.kind === "ready" && state.restaurant.isTest && profileReady && !isAdmin) state = { kind: "missing" };
@@ -65,6 +70,12 @@ export default function RestaurantMenu({ id }: { id: string }) {
       </div>
     );
   }
+  const own = state.ownership;
+  const isOwner = !!user && !!own.ownerId && own.ownerId === user.id;
+  const ownerBar = (isOwner || isAdmin) && (
+    <OwnerControls ownership={own} isOwner={isOwner} onLockChange={setLocked} />
+  );
+  const claim = !own.isClaimed && <ClaimButton restaurantId={own.restaurantId} />;
   if (state.items.length === 0) {
     return (
       <div className="py-16 text-center">
@@ -84,8 +95,10 @@ export default function RestaurantMenu({ id }: { id: string }) {
         <Link href="/scan" className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-navy px-5 font-bold text-gold">
           Scan this menu
         </Link>
-        <div className="mt-2">
+        {ownerBar && <div className="mt-4 text-left">{ownerBar}</div>}
+        <div className="mt-2 flex flex-col items-center">
           <ReportButton restaurantId={id} />
+          {claim}
         </div>
         <div className="text-left">
           <AdminBar
@@ -116,9 +129,11 @@ export default function RestaurantMenu({ id }: { id: string }) {
     );
   return (
     <>
-      <MenuView restaurant={state.restaurant} restaurantId={id} menuSource={state.menuSource} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} />
+      {ownerBar && <div className="mb-5">{ownerBar}</div>}
+      <MenuView restaurant={state.restaurant} restaurantId={id} menuSource={state.menuSource} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} ownership={own} />
       <div className="px-4 pb-8">
         <ReportButton restaurantId={id} />
+        {claim && <div>{claim}</div>}
         <AdminBar
           restaurantId={id}
           name={state.restaurant.name}

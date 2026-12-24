@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Minus, Plus, Pencil } from "lucide-react";
+import { X, Minus, Plus, Pencil, Lock } from "lucide-react";
 import { FoodImage, SourceBadge } from "./MenuCard";
 import ItemEditor from "./ItemEditor";
 import PhotoActions from "./PhotoActions";
@@ -20,8 +20,14 @@ export default function ItemDetail({
   onSaved,
   categories = [],
   restaurantId,
+  canEdit = true,
+  canManage = false,
 }: {
   item: MenuItem;
+  /** False when the menu is locked and the viewer isn't the owner or an admin. */
+  canEdit?: boolean;
+  /** Verified owner or admin: photo uploads are saved as official owner photos. */
+  canManage?: boolean;
   onClose: () => void;
   onAdd: (qty: number, sizeIndex: number) => void;
   /** Provided only for saved (database) items; enables "Edit item / Replace photo". */
@@ -79,6 +85,7 @@ export default function ItemDetail({
         {editing && onSaved ? (
           <ItemEditor
             item={item}
+            asOwner={canManage}
             categories={categories}
             onSaved={onSaved}
             onCancel={() => setEditing(false)}
@@ -129,11 +136,17 @@ export default function ItemDetail({
           </p>
         )}
 
-        {onSaved && !item.image_url && (
-          <PhotoActions item={item} onSaved={onSaved} onEarned={(p) => setEarned((n) => n + p)} />
+        {onSaved && canEdit && !item.image_url && (
+          <PhotoActions item={item} asOwner={canManage} onSaved={onSaved} onEarned={(p) => setEarned((n) => n + p)} />
         )}
 
-        {onSaved && (
+        {onSaved && !canEdit && (
+          <p className="mt-8 flex items-center gap-1.5 text-sm font-semibold text-navy/60">
+            <Lock className="h-4 w-4" aria-hidden />
+            Menu managed by owner
+          </p>
+        )}
+        {onSaved && canEdit && (
           <button
             type="button"
             onClick={() => {

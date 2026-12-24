@@ -19,8 +19,11 @@ export default function ItemEditor({
   onSaved,
   onCancel,
   onEarned,
+  asOwner = false,
 }: {
   item: MenuItem;
+  /** Photo uploads count as official owner photos (verified owner or admin). */
+  asOwner?: boolean;
   categories: string[];
   onSaved: (updated: MenuItem) => void;
   onCancel: () => void;
@@ -52,8 +55,8 @@ export default function ItemEditor({
     setNotice(null);
     try {
       const blob = await compressImage(file, "dish");
-      const { url, points } = await replaceItemPhoto(item.id, blob, current.image_source);
-      const next = { ...current, image_url: url, image_source: "community" as const };
+      const { url, points } = await replaceItemPhoto(item.id, blob, current.image_source, asOwner ? "owner" : "community");
+      const next = { ...current, image_url: url, image_source: asOwner ? ("owner" as const) : ("community" as const) };
       setCurrent(next);
       onSaved(next);
       if (points > 0) onEarned?.(points);
