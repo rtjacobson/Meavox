@@ -6,6 +6,7 @@ import { ChevronRight, Loader2, MapPin, AlertCircle } from "lucide-react";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import TestBadge from "./TestBadge";
+import FavoriteButton from "./FavoriteButton";
 import { formatMiles, getBrowserPosition, haversineMiles, type Coords } from "@/lib/geo";
 
 // The restaurants table shape isn't final yet, so read fields defensively.
@@ -150,6 +151,7 @@ export default function NearbyRestaurants() {
           .filter((x) => !filtering || (x.miles != null && x.miles <= (limit as number)));
         return (
           <>
+            <h2 className="sr-only">Nearby restaurants</h2>
             <div role="group" aria-label="Distance limit" className="flex gap-2">
               {LIMITS.map((l) => {
                 const active = l.value === limit;
@@ -191,16 +193,16 @@ export default function NearbyRestaurants() {
                   const name = pick(row, ["name", "title"]) ?? "Unnamed restaurant";
                   const address = pick(row, ["address", "formatted_address", "city"]);
                   return (
-                    <li key={String(row.id ?? row.google_place_id ?? i)}>
+                    <li key={String(row.id ?? row.google_place_id ?? i)} className="flex items-center">
                       <Link
                         href={row.id != null ? `/r/${row.id}` : "/menu"}
-                        className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-navy/5"
+                        className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 active:bg-navy/5"
                       >
                         <div className="flex-1">
-                          <p className="flex items-center gap-2 text-lg font-bold text-navy">
+                          <h3 className="flex items-center gap-2 text-lg font-bold text-navy">
                             {name}
                             {isAdmin && row.is_test === true && <TestBadge />}
-                          </p>
+                          </h3>
                           {address && <p className="text-sm text-navy/60">{address}</p>}
                         </div>
                         {miles != null && (
@@ -208,6 +210,9 @@ export default function NearbyRestaurants() {
                         )}
                         <ChevronRight className="h-5 w-5 text-navy/40" aria-hidden />
                       </Link>
+                      {row.id != null && (
+                        <FavoriteButton kind="restaurant" id={String(row.id)} name={name} className="mr-3" />
+                      )}
                     </li>
                   );
                 })}

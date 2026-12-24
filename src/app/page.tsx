@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Camera } from "lucide-react";
 import PendingClaimsLink from "@/components/PendingClaimsLink";
-import NearbyRestaurants from "@/components/NearbyRestaurants";
+import HomeTabs from "@/components/HomeTabs";
 
 export default function Home() {
   return (
@@ -18,7 +18,7 @@ export default function Home() {
 
       <PendingClaimsLink variant="banner" />
 
-      <NearbyRestaurants />
+      <HomeTabs />
 
       <Link
         href="/scan"

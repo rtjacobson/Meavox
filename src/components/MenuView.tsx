@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Megaphone, Check, MapPin, ChevronDown, Lock } from "lucide-react";
+import { Megaphone, Check, MapPin, ChevronDown, Lock, Heart } from "lucide-react";
 import MenuCard from "./MenuCard";
 import ItemDetail from "./ItemDetail";
 import ShowServer from "./ShowServer";
 import GeneratePhotos from "./GeneratePhotos";
 import AccessibilityCard from "./AccessibilityCard";
 import TestBadge from "./TestBadge";
+import FavoriteButton from "./FavoriteButton";
+import { useFavorites } from "@/lib/favorites";
 import { useAuth } from "@/lib/auth";
 import type { Ownership } from "@/lib/menuDb";
 import type { MenuItem, OrderLine } from "@/lib/types";
@@ -86,7 +88,16 @@ export default function MenuView({
     lines.filter((l) => l.item.id === id).reduce((n, l) => n + l.qty, 0);
   const totalCount = lines.reduce((n, l) => n + l.qty, 0);
 
-  const categories = useMemo(() => sortCategories(items.map((i) => i.category)), [items]);
+  // "Saved dishes" filter (saved restaurants only; the demo menu has nothing to save).
+  const { isSaved, promptSignIn } = useFavorites();
+  const [savedFilter, setSavedFilter] = useState(false);
+  const savedOnly = savedFilter && !!user;
+  const savedCount = items.filter((i) => isSaved("item", i.id)).length;
+  const shownItems = savedOnly ? items.filter((i) => isSaved("item", i.id)) : items;
+
+  const allCategories = useMemo(() => sortCategories(items.map((i) => i.category)), [items]);
+  const categoryKey = JSON.stringify(sortCategories(shownItems.map((i) => i.category)));
+  const categories = useMemo(() => JSON.parse(categoryKey) as string[], [categoryKey]);
   const catId = (cat: string) => `cat-${categories.indexOf(cat)}`;
   const showPills = categories.length > 1;
 
@@ -119,6 +130,18 @@ export default function MenuView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCat]);
 
+  // Arriving from the Saved list (#item-<id>): scroll to that dish and focus it.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("item-")) return;
+    const frame = requestAnimationFrame(() => {
+      const card = document.getElementById(id);
+      card?.scrollIntoView({ block: "center" });
+      card?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   function toggle(cat: string) {
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -145,10 +168,13 @@ export default function MenuView({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-extrabold text-navy">
-          {restaurant.name}
-          {isAdmin && restaurant.isTest && <TestBadge />}
-        </h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-extrabold text-navy">
+            {restaurant.name}
+            {isAdmin && restaurant.isTest && <TestBadge />}
+          </h1>
+          {restaurantId && <FavoriteButton kind="restaurant" id={restaurantId} name={restaurant.name} />}
+        </div>
         <p className="text-sm text-navy/60">{restaurant.address}</p>
         {restaurant.mapsUrl && /^https:\/\//.test(restaurant.mapsUrl) && (
           <a
@@ -184,6 +210,26 @@ export default function MenuView({
 
       {onItemImage && canEdit && <GeneratePhotos items={items} onImage={onItemImage} />}
 
+      {restaurantId && (
+        <button
+          type="button"
+          aria-pressed={savedOnly}
+          onClick={() => (user ? setSavedFilter((v) => !v) : promptSignIn())}
+          className={`flex min-h-11 items-center gap-2 self-start rounded-full border-2 px-4 text-sm font-bold ${
+            savedOnly ? "border-navy bg-navy text-gold" : "border-navy/20 bg-white text-navy"
+          }`}
+        >
+          <Heart className="h-4 w-4" fill={savedOnly ? "currentColor" : "none"} aria-hidden />
+          Saved dishes{user ? ` (${savedCount})` : ""}
+        </button>
+      )}
+
+      {savedOnly && shownItems.length === 0 && (
+        <p role="status" className="rounded-xl bg-navy/5 p-4 text-center text-navy">
+          No saved dishes here yet. Turn off this filter and tap the heart on a dish.
+        </p>
+      )}
+
       {showPills && (
         <nav
           aria-label="Menu categories"
@@ -201,6 +247,7 @@ export default function MenuView({
                   type="button"
                   data-cat={catId(cat)}
                   onClick={() => jumpTo(cat)}
+                  aria-label={`Jump to ${cat}`}
                   aria-current={active ? "true" : undefined}
                   className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border-2 px-4 text-sm font-bold ${
                     active
@@ -218,7 +265,7 @@ export default function MenuView({
 
       {categories.map((cat) => {
         const open = !collapsed.has(cat);
-        const catItems = items.filter((i) => i.category === cat);
+        const catItems = shownItems.filter((i) => i.category === cat);
         return (
           <section key={cat} id={catId(cat)} className="flex scroll-mt-36 flex-col gap-3">
             <h2>
@@ -241,13 +288,15 @@ export default function MenuView({
             {open && (
               <div id={`${catId(cat)}-items`} className="grid grid-cols-1 gap-4">
                 {catItems.map((item) => (
-                  <MenuCard
-                    key={item.id}
-                    item={item}
-                    count={countFor(item.id)}
-                    onOpen={() => setDetail(item)}
-                    onAdd={() => quickAdd(item)}
-                  />
+                  <div key={item.id} id={`item-${item.id}`} className="scroll-mt-36">
+                    <MenuCard
+                      item={item}
+                      restaurantId={restaurantId}
+                      count={countFor(item.id)}
+                      onOpen={() => setDetail(item)}
+                      onAdd={() => quickAdd(item)}
+                    />
+                  </div>
                 ))}
               </div>
             )}
@@ -289,7 +338,7 @@ export default function MenuView({
       {detail && (
         <ItemDetail
           item={detail}
-          categories={categories}
+          categories={allCategories}
           restaurantId={onItemUpdate ? restaurantId : undefined}
           canEdit={canEdit}
           isManager={isManager}

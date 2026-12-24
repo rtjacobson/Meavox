@@ -9,6 +9,7 @@ import SqlHelp from "./SqlHelp";
 import AdminBar from "./AdminBar";
 import ReportButton from "./ReportButton";
 import ClaimButton from "./ClaimButton";
+import FavoriteButton from "./FavoriteButton";
 import OwnerControls from "./OwnerControls";
 import { loadRestaurantMenu, type Ownership } from "@/lib/menuDb";
 import { useAuth } from "@/lib/auth";
@@ -79,7 +80,10 @@ export default function RestaurantMenu({ id }: { id: string }) {
   if (state.items.length === 0) {
     return (
       <div className="py-16 text-center">
-        <h1 className="text-2xl font-extrabold text-navy">{state.restaurant.name}</h1>
+        <div className="flex items-center justify-center gap-3">
+          <h1 className="text-2xl font-extrabold text-navy">{state.restaurant.name}</h1>
+          <FavoriteButton kind="restaurant" id={id} name={state.restaurant.name} />
+        </div>
         {state.menuSource && (
           <p className="mt-1 text-sm text-navy/60">
             Sharing menu &amp; photos with{" "}

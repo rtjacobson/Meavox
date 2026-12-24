@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, Minus, Plus, Pencil, Lock, LockOpen, Loader2 } from "lucide-react";
 import { FoodImage, SourceBadge } from "./MenuCard";
 import ItemEditor from "./ItemEditor";
 import PhotoActions from "./PhotoActions";
 import SignInPrompt from "./SignInPrompt";
 import ReportButton from "./ReportButton";
+import FavoriteButton from "./FavoriteButton";
 import SqlHelp from "./SqlHelp";
 import { useAuth } from "@/lib/auth";
 import { formatPrice } from "@/lib/sampleMenu";
@@ -48,6 +49,16 @@ export default function ItemDetail({
   const [earned, setEarned] = useState(0);
   const [qty, setQty] = useState(1);
   const [sizeIndex, setSizeIndex] = useState(item.sizes ? item.sizes.length - 1 : 0);
+
+  // Move keyboard / screen-reader focus into the dialog, and back to the card on close.
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    closeButton.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -91,6 +102,7 @@ export default function ItemDetail({
     >
       <div className="relative mx-auto flex h-full w-full flex-col overflow-hidden bg-white md:h-auto md:max-h-[90vh] md:max-w-lg md:rounded-2xl md:shadow-2xl">
       <button
+        ref={closeButton}
         type="button"
         onClick={onClose}
         aria-label="Close details"
@@ -98,6 +110,15 @@ export default function ItemDetail({
       >
         <X className="h-7 w-7" aria-hidden />
       </button>
+      {restaurantId && (
+        <FavoriteButton
+          kind="item"
+          id={item.id}
+          name={item.name}
+          restaurantId={restaurantId}
+          className="absolute right-[4.25rem] top-3 z-10"
+        />
+      )}
       <div className="flex-1 overflow-y-auto">
       <div className="relative">
         <FoodImage item={item} className="aspect-[4/3] w-full max-h-[50vh] object-cover md:max-h-[55vh]" />
@@ -232,7 +253,7 @@ export default function ItemDetail({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              aria-label="One less"
+              aria-label={`One less ${item.name}`}
               disabled={qty <= 1}
               onClick={() => setQty((q) => Math.max(1, q - 1))}
               className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-navy/30 text-navy disabled:opacity-30"
@@ -242,7 +263,7 @@ export default function ItemDetail({
             <span className="w-8 text-center text-2xl font-extrabold text-navy">{qty}</span>
             <button
               type="button"
-              aria-label="One more"
+              aria-label={`One more ${item.name}`}
               onClick={() => setQty((q) => Math.min(20, q + 1))}
               className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-navy/30 text-navy"
             >

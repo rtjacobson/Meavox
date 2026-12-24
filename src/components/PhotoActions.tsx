@@ -90,7 +90,7 @@ export default function PhotoActions({
 
   return (
     <div className="mt-5 flex flex-col gap-3">
-      <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />
+      <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => upload(e.target.files?.[0])} />
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
