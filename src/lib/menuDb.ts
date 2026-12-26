@@ -282,7 +282,7 @@ export async function loadRestaurantMenu(id: string): Promise<{
       id: String(m.id),
       name: String(m.name ?? ""),
       description: typeof m.description === "string" ? m.description : "",
-      price: Number(m.price ?? 0),
+      price: m.price == null ? null : Number(m.price),
       tags,
       image_source: m.image_source === "owner" || m.image_source === "community" ? m.image_source : "ai",
       image_url: typeof m.image_url === "string" && m.image_url ? m.image_url : null,
@@ -317,7 +317,7 @@ const IMAGE_BUCKET = "meavox-images";
 export interface ItemEdits {
   name: string;
   description: string;
-  price: number;
+  price: number | null;
   category: string;
   tags: DietaryTag[];
 }

@@ -82,5 +82,3 @@ export const SAMPLE_MENU: MenuItem[] = [
   },
 ];
 
-export const formatPrice = (n: number) => `$${n.toFixed(2)}`;
-

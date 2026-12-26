@@ -2,7 +2,7 @@ import { Camera, Sparkles, Plus, Utensils, Lock } from "lucide-react";
 import type { MenuItem } from "@/lib/types";
 import TagPills from "./TagPills";
 import FavoriteButton from "./FavoriteButton";
-import { formatPrice } from "@/lib/sampleMenu";
+import { formatPrice } from "@/lib/price";
 
 export function FoodImage({ item, className = "" }: { item: MenuItem; className?: string }) {
   if (!item.image_url) {
@@ -75,9 +75,11 @@ export default function MenuCard({
           <h3 className="text-2xl font-extrabold leading-tight text-white">{item.name}</h3>
           <TagPills tags={item.tags} />
         </div>
-        <span className="shrink-0 rounded-xl bg-gold px-3 py-1 text-xl font-extrabold text-navy">
-          {formatPrice(fromPrice)}
-        </span>
+        {fromPrice !== null && (
+          <span className="shrink-0 rounded-xl bg-gold px-3 py-1 text-xl font-extrabold text-navy">
+            {formatPrice(fromPrice)}
+          </span>
+        )}
       </div>
       <FoodImage item={item} className="aspect-[4/3] w-full" />
       <button

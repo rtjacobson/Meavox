@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Info, Loader2, MapPin, Plus, Trash2, Upload } from "lucide-react";
 import SqlHelp from "./SqlHelp";
+import PriceField from "./PriceField";
+import { parsePrice, priceToInput } from "@/lib/price";
+import { PRICE_SQL } from "@/lib/setupSql";
 import {
   DbError,
   createLinkedLocation,
@@ -40,21 +43,14 @@ const toEdit = (it: ParsedItem): EditItem => ({
   uid: nextUid(),
   name: it.name,
   description: it.description,
-  price: String(it.price),
+  price: priceToInput(it.price),
   category: it.category,
   tags: it.tags,
 });
 
-/** Accepts "12", "12.5", "$12.50", "0", ".5". Returns null if invalid. $0 is valid. */
-function parsePrice(raw: string): number | null {
-  const s = raw.trim().replace(/^\$/, "").trim();
-  if (!/^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(s)) return null;
-  return Number(s);
-}
-
 const itemProblems = (it: EditItem) => ({
   name: !it.name.trim(),
-  price: parsePrice(it.price) === null,
+  price: parsePrice(it.price) === undefined,
 });
 
 const inputCls =
@@ -85,6 +81,8 @@ export default function ReviewEditor({
   const [submitted, setSubmitted] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
+  // The database still requires a price (the optional-price SQL hasn't been run).
+  const [needsPriceSql, setNeedsPriceSql] = useState(false);
   const [existing, setExisting] = useState<{ id: string; count: number } | null>(null);
   // After a partial failure, retry against the restaurant we already created.
   const [createdId, setCreatedId] = useState<string | undefined>();
@@ -245,7 +243,7 @@ export default function ReviewEditor({
         items: items.map((i) => ({
           name: i.name,
           description: i.description,
-          price: parsePrice(i.price) ?? 0,
+          price: parsePrice(i.price) ?? null,
           category: i.category,
           tags: i.tags,
         })),
@@ -260,6 +258,7 @@ export default function ReviewEditor({
       const err = e as DbError & { restaurantId?: string };
       if (err.restaurantId) setCreatedId(err.restaurantId);
       setDbError(err.message || "Couldn't save the menu.");
+      setNeedsPriceSql(err.code === "23502" && /"price"/.test(err.message));
       setPublishing(false);
     }
   }
@@ -429,24 +428,14 @@ export default function ReviewEditor({
                   />
                 </label>
 
-                <div className="flex gap-3">
-                  <label className="flex w-32 flex-col gap-1 text-sm font-bold text-navy">
-                    Price
-                    <span className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-navy/70">
-                        $
-                      </span>
-                      <input
-                        inputMode="decimal"
-                        className={`${inputCls} pl-7`}
-                        value={it.price}
-                        onChange={(e) => patch(it.uid, { price: e.target.value })}
-                        placeholder="0.00"
-                        aria-invalid={submitted && bad.price}
-                      />
-                    </span>
-                    {submitted && bad.price && <span className="text-red-700">Enter a price (0 is OK).</span>}
-                  </label>
+                <div className="flex items-start gap-3">
+                  <div className="w-40 shrink-0">
+                    <PriceField
+                      value={it.price}
+                      onChange={(price) => patch(it.uid, { price })}
+                      invalid={submitted && bad.price}
+                    />
+                  </div>
                   <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-bold text-navy">
                     Category
                     <input
@@ -516,7 +505,7 @@ export default function ReviewEditor({
         </div>
       )}
 
-      {dbError && <SqlHelp message={dbError} />}
+      {dbError && <SqlHelp message={dbError} sql={needsPriceSql ? PRICE_SQL : undefined} />}
 
       {/* Pinned publish bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-navy/10 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">

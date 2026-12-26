@@ -4,8 +4,8 @@ import type { DietaryTag } from "./types";
 export interface ParsedItem {
   name: string;
   description: string;
-  /** Dollars. 0 is valid (free items). */
-  price: number;
+  /** Dollars. 0 is free; null means no price is listed. */
+  price: number | null;
   category: string;
   tags: DietaryTag[];
 }

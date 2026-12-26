@@ -3,6 +3,9 @@
 import { useRef, useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
 import SqlHelp from "./SqlHelp";
+import PriceField from "./PriceField";
+import { parsePrice, priceToInput } from "@/lib/price";
+import { PRICE_SQL } from "@/lib/setupSql";
 import { compressImage } from "@/lib/compressImage";
 import { DbError, replaceItemPhoto, updateMenuItem } from "@/lib/menuDb";
 import { DIETARY_TAGS } from "@/lib/dietary";
@@ -32,19 +35,22 @@ export default function ItemEditor({
 }) {
   const [name, setName] = useState(item.name);
   const [description, setDescription] = useState(item.description);
-  const [price, setPrice] = useState(String(item.price));
+  const [price, setPrice] = useState(priceToInput(item.price));
   const [category, setCategory] = useState(item.category);
   const [tags, setTags] = useState<DietaryTag[]>(item.tags);
   const [busy, setBusy] = useState<"save" | "photo" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsSql, setNeedsSql] = useState(false);
+  const [needsPriceSql, setNeedsPriceSql] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [current, setCurrent] = useState(item); // reflects a photo uploaded during this edit
 
   function fail(e: unknown) {
     const err = e instanceof DbError ? e : null;
-    setNeedsSql(err?.code === "rls-update" || err?.code === "rls-storage" || err?.code === "23514");
+    const priceRequired = err?.code === "23502" && /"price"/.test(err.message);
+    setNeedsPriceSql(priceRequired);
+    setNeedsSql(priceRequired || err?.code === "rls-update" || err?.code === "rls-storage" || err?.code === "23514");
     setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
   }
 
@@ -70,14 +76,14 @@ export default function ItemEditor({
   }
 
   async function save() {
-    const p = Number(price);
+    const p = parsePrice(price);
     if (!name.trim()) return setError("The item needs a name.");
-    if (!Number.isFinite(p) || p < 0) return setError("Enter a price of 0 or more.");
+    if (p === undefined) return setError("Enter a price like 4.50, 0 for free, or leave it blank.");
     setBusy("save");
     setError(null);
     setNotice(null);
     try {
-      const edits = { name, description, price: Math.round(p * 100) / 100, category, tags };
+      const edits = { name, description, price: p, category, tags };
       const points = await updateMenuItem(item.id, edits, {
         name: item.name,
         description: item.description,
@@ -136,11 +142,8 @@ export default function ItemEditor({
         Description
         <textarea className={`${field} py-2`} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm font-bold text-navy">
-          Price ($)
-          <input className={field} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
-        </label>
+      <div className="grid grid-cols-2 items-start gap-3">
+        <PriceField value={price} onChange={setPrice} invalid={parsePrice(price) === undefined} />
         <label className="text-sm font-bold text-navy">
           Category
           <input className={field} list="item-categories" value={category} onChange={(e) => setCategory(e.target.value)} />
@@ -173,7 +176,7 @@ export default function ItemEditor({
       </fieldset>
 
       {notice && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-900">{notice}</p>}
-      {error && (needsSql ? <SqlHelp message={error} /> : (
+      {error && (needsSql ? <SqlHelp message={error} sql={needsPriceSql ? PRICE_SQL : undefined} /> : (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-950">{error}</p>
       ))}
 

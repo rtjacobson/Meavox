@@ -20,7 +20,7 @@ create table if not exists public.menu_items (
   restaurant_id uuid not null references public.restaurants(id) on delete cascade,
   name text not null,
   description text,
-  price numeric(10,2) not null default 0,
+  price numeric(10,2),
   category text,
   dietary_tags text[] not null default '{}',
   image_url text,
@@ -35,7 +35,10 @@ alter table public.menu_items add column if not exists created_at timestamptz no
 alter table public.restaurants add column if not exists address text;
 alter table public.restaurants add column if not exists google_place_id text;
 alter table public.menu_items add column if not exists description text;
-alter table public.menu_items add column if not exists price numeric(10,2) not null default 0;
+alter table public.menu_items add column if not exists price numeric(10,2);
+-- Price is optional: 0 means free, null means the menu doesn't list one.
+alter table public.menu_items alter column price drop not null;
+alter table public.menu_items alter column price drop default;
 alter table public.menu_items add column if not exists category text;
 alter table public.menu_items add column if not exists dietary_tags text[] not null default '{}';
 alter table public.menu_items add column if not exists image_url text;
@@ -569,3 +572,12 @@ notify pgrst, 'reload schema';
 export const MIGRATION_SQL = `${SETUP_SQL}\n${IMAGES_SQL}\n${AUTH_SQL}\n${ACCESSIBILITY_SQL}\n${ADMIN_SQL}\n${LOCATIONS_SQL}\n${PLACES_SQL}\n${REPORTS_SQL}\n${OWNERSHIP_SQL}\n${ITEM_LOCK_SQL}`;
 
 export const SQL_EDITOR_URL = "https://supabase.com/dashboard/project/mpqkjdtfkopiibrsbamo/sql/new";
+
+/** Just the optional-price change, for databases set up before prices could be blank. */
+export const PRICE_SQL = `-- Meavox optional prices (safe to re-run)
+-- 0 means free, null means the menu doesn't list a price.
+alter table public.menu_items alter column price drop not null;
+alter table public.menu_items alter column price drop default;
+
+notify pgrst, 'reload schema';
+`;

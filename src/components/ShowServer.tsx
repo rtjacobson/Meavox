@@ -4,10 +4,14 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { X, Volume2, Minus, Plus, Trash2, SlidersHorizontal, ChevronUp } from "lucide-react";
 import { FoodImage } from "./MenuCard";
 import { QUICK_MODIFIERS, type OrderLine } from "@/lib/types";
-import { formatPrice } from "@/lib/sampleMenu";
+import { formatPrice } from "@/lib/price";
+import { orderPhrase } from "@/lib/orderPhrase";
 
 const unitPrice = (l: OrderLine) => (l.item.sizes ? l.item.sizes[l.sizeIndex].price : l.item.price);
-const linePrice = (l: OrderLine) => unitPrice(l) * l.qty;
+const linePrice = (l: OrderLine) => {
+  const unit = unitPrice(l);
+  return unit === null ? null : unit * l.qty;
+};
 
 // "No ice" only makes sense for drinks; food gets the rest.
 const modifiersFor = (l: OrderLine) =>
@@ -15,8 +19,9 @@ const modifiersFor = (l: OrderLine) =>
 
 function describe(l: OrderLine) {
   const size = l.item.sizes ? `${l.item.sizes[l.sizeIndex].label} ` : "";
-  const mods = l.modifiers.length ? `, ${l.modifiers.join(", ")}` : "";
-  return `${l.qty} ${size}${l.item.name}${mods}`;
+  const extras = [...l.modifiers, l.note?.trim()].filter(Boolean);
+  const mods = extras.length ? `, ${extras.join(", ")}` : "";
+  return `${orderPhrase(l.qty, `${size}${l.item.name}`)}${mods}`;
 }
 
 export default function ShowServer({
@@ -47,7 +52,10 @@ export default function ShowServer({
   const update = (key: string, fn: (l: OrderLine) => OrderLine | null) =>
     setLines((prev) => prev.flatMap((l) => (l.key === key ? (fn(l) ?? []) : [l])));
 
-  const total = lines.reduce((n, l) => n + linePrice(l), 0);
+  // Unpriced lines are left out of the total (and called out below it); free lines add 0.
+  const priced = lines.map(linePrice).filter((p) => p !== null);
+  const total = priced.length ? priced.reduce((n, p) => n + p, 0) : null;
+  const unpriced = lines.length - priced.length;
 
   function readAloud() {
     if (!("speechSynthesis" in window) || lines.length === 0) return;
@@ -96,7 +104,6 @@ export default function ShowServer({
           <ul className="mt-5 flex flex-col gap-6">
             {lines.map((l) => {
               const open = openKey === l.key;
-              const hasOptions = !!l.item.sizes || modifiersFor(l).length > 0;
               const chosenSize = l.item.sizes?.[l.sizeIndex].label;
               return (
                 <li key={l.key} className="overflow-hidden rounded-3xl bg-white text-navy">
@@ -107,28 +114,26 @@ export default function ShowServer({
                       {l.qty > 1 && <span className="text-navy/70">{l.qty} × </span>}
                       {l.item.name}
                     </p>
-                    {(chosenSize || l.modifiers.length > 0) && (
+                    {(chosenSize || l.modifiers.length > 0 || l.note?.trim()) && (
                       <p className="mt-1 text-xl font-bold text-red-700">
-                        {[chosenSize, ...l.modifiers].filter(Boolean).join(" · ")}
+                        {[chosenSize, ...l.modifiers, l.note?.trim()].filter(Boolean).join(" · ")}
                       </p>
                     )}
                     <p className="mt-1 text-xl font-semibold text-navy/70">{formatPrice(linePrice(l))}</p>
 
-                    {hasOptions && (
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        onClick={() => setOpenKey(open ? null : l.key)}
-                        className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-navy/20 text-lg font-bold text-navy active:bg-navy/5"
-                      >
-                        {open ? (
-                          <ChevronUp className="h-5 w-5" aria-hidden />
-                        ) : (
-                          <SlidersHorizontal className="h-5 w-5" aria-hidden />
-                        )}
-                        Modifiers / Size
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenKey(open ? null : l.key)}
+                      className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-navy/20 text-lg font-bold text-navy active:bg-navy/5"
+                    >
+                      {open ? (
+                        <ChevronUp className="h-5 w-5" aria-hidden />
+                      ) : (
+                        <SlidersHorizontal className="h-5 w-5" aria-hidden />
+                      )}
+                      {l.item.sizes ? "Modifiers / Size" : "Modifiers / Note"}
+                    </button>
 
                     {open && (
                       <div className="mt-3 flex flex-col gap-3 rounded-2xl bg-navy/5 p-3">
@@ -175,6 +180,16 @@ export default function ShowServer({
                             );
                           })}
                         </div>
+                        <label className="flex flex-col gap-1 text-base font-semibold">
+                          Note for your server
+                          <input
+                            className="min-h-12 w-full rounded-xl border-2 border-navy/20 bg-white px-3 text-lg font-normal text-navy placeholder:text-navy/70 focus:border-navy"
+                            value={l.note ?? ""}
+                            maxLength={80}
+                            onChange={(e) => update(l.key, (x) => ({ ...x, note: e.target.value }))}
+                            placeholder="e.g. extra salsa"
+                          />
+                        </label>
                       </div>
                     )}
 
@@ -222,6 +237,11 @@ export default function ShowServer({
             <span className="text-xl font-bold text-white/80">Estimated total</span>
             <span className="text-3xl font-extrabold text-gold">{formatPrice(total)}</span>
           </div>
+          {total !== null && unpriced > 0 && (
+            <p className="mx-auto mt-1 max-w-md text-sm font-semibold text-white/80">
+              Not counting {unpriced} item{unpriced === 1 ? "" : "s"} with no listed price.
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -7,7 +7,7 @@ import FavoriteButton from "./FavoriteButton";
 import SignInPrompt from "./SignInPrompt";
 import { useAuth } from "@/lib/auth";
 import { useFavorites } from "@/lib/favorites";
-import { formatPrice } from "@/lib/sampleMenu";
+import { formatPrice } from "@/lib/price";
 import { supabase } from "@/lib/supabase";
 
 interface Place {
@@ -23,7 +23,7 @@ interface SavedDish {
   menu_item_id: string;
   restaurant_id: string;
   restaurants: Place | null;
-  menu_items: { name: string; price: number; is_active: boolean } | null;
+  menu_items: { name: string; price: number | null; is_active: boolean } | null;
 }
 type State =
   | { kind: "loading" }
@@ -133,7 +133,7 @@ export default function SavedList() {
                   <div className="min-w-0 flex-1">
                     <h3 className="text-lg font-bold text-navy">{dish!.name}</h3>
                     <p className="text-sm text-navy/70">
-                      {formatPrice(Number(dish!.price))} · {place!.name}
+                      {formatPrice(dish!.price === null ? null : Number(dish!.price))} · {place!.name}
                     </p>
                   </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-navy/40" aria-hidden />

@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import type { Ownership } from "@/lib/menuDb";
 import type { MenuItem, OrderLine } from "@/lib/types";
 import { sortCategories } from "@/lib/menuCategoryOrder";
+import { orderPhrase } from "@/lib/orderPhrase";
 
 const DEBOUNCE_MS = 400;
 const TOAST_MS = 1800;
@@ -68,12 +69,12 @@ export default function MenuView({
     setLines((prev) => {
       // Merge into an untouched line of the same item and size; otherwise start a new line.
       const i = prev.findIndex(
-        (l) => l.item.id === item.id && l.modifiers.length === 0 && l.sizeIndex === sizeIndex,
+        (l) => l.item.id === item.id && l.modifiers.length === 0 && !l.note?.trim() && l.sizeIndex === sizeIndex,
       );
       if (i >= 0) return prev.map((l, j) => (j === i ? { ...l, qty: l.qty + qty } : l));
       return [...prev, { key: `${item.id}-${Date.now()}`, item, qty, sizeIndex, modifiers: [] }];
     });
-    showToast(`Added ${qty} ${item.name}`);
+    showToast(`Added ${orderPhrase(qty, item.name)}`);
   }
 
   // The "+" button: adds exactly 1, ignoring rapid repeat taps on the same item.

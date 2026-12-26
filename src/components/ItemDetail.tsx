@@ -10,7 +10,7 @@ import ReportButton from "./ReportButton";
 import FavoriteButton from "./FavoriteButton";
 import SqlHelp from "./SqlHelp";
 import { useAuth } from "@/lib/auth";
-import { formatPrice } from "@/lib/sampleMenu";
+import { formatPrice } from "@/lib/price";
 import { setItemLocked } from "@/lib/menuDb";
 import { ITEM_LOCK_SQL } from "@/lib/setupSql";
 import { TAG_LABELS, TAG_STYLES } from "@/lib/dietary";
@@ -153,7 +153,7 @@ export default function ItemDetail({
   // Name, price (for the selected size), description, then dietary notes, one sentence each.
   const spoken = [
     item.name,
-    price > 0 && [item.sizes?.[sizeIndex].label, formatPrice(price)].filter(Boolean).join(", "),
+    [item.sizes?.[sizeIndex].label, formatPrice(price)].filter(Boolean).join(", "),
     item.description,
     item.tags.length > 0 && `Dietary notes: ${item.tags.map((t) => TAG_LABELS[t]).join(", ")}`,
   ]
@@ -210,7 +210,13 @@ export default function ItemDetail({
         <>
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-3xl font-extrabold leading-tight text-navy">{item.name}</h2>
-          <p className="shrink-0 rounded-xl bg-gold px-3 py-1 text-2xl font-extrabold text-navy">
+          <p
+            className={
+              price === null
+                ? "shrink-0 py-1 text-sm font-semibold text-navy/70"
+                : "shrink-0 rounded-xl bg-gold px-3 py-1 text-2xl font-extrabold text-navy"
+            }
+          >
             {formatPrice(price)}
           </p>
         </div>
@@ -345,7 +351,7 @@ export default function ItemDetail({
             onClick={() => onAdd(qty, sizeIndex)}
             className="min-h-14 flex-1 whitespace-nowrap rounded-2xl bg-navy px-2 text-base font-extrabold text-gold shadow-lg active:scale-[0.99]"
           >
-            Add to Order · {formatPrice(price * qty)}
+            Add to Order{price !== null && ` · ${formatPrice(price * qty)}`}
           </button>
         </div>
       </div>

@@ -35,7 +35,7 @@ const RULES = `Rules:
 - restaurantName and address: only if visible on the menu, otherwise an empty string.
 - One entry per orderable dish or drink. Use the section headings as "category" (e.g. "Starters", "Mains", "Drinks"). Copy each heading as printed (do not rename, merge, or invent headings); items under a sub-heading such as "Beer" or "Wine" use that sub-heading. List items in the order they appear on the menu. If there is no heading, use "Menu".
 - "description": the menu's own description text, or an empty string if there is none. If an item lists several sizes or variants, put them in the description (e.g. "Small $6 / Large $9").
-- "price": a number in dollars, no currency symbol. If an item has several sizes, use the lowest price. Use 0 if the item is free, "market price", "ask server", or has no price.
+- "price": a number in dollars, no currency symbol. If an item has several sizes, use the lowest price. Use 0 only if the menu explicitly says the item is free, complimentary, or costs $0. Use null if it says "market price" or "ask server", or shows no price.
 - "dietary_tags": only tags the menu itself explicitly marks on that item (labels or symbols such as "GF", "(V)", "VG", "DF", "NF", or a legend that defines a symbol, or words like "gluten free", "vegetarian", "vegan", "dairy free", "nut free", "spicy"). Never infer a tag from the ingredients or the dish name, and never guess. Allowed values: "GF" (gluten-free), "DF" (dairy-free), "NF" (nut-free), "V" (vegetarian), "VG" (vegan), "Spicy". Use an empty array if none.
 - Combine all pages into one list. Do not repeat an item that appears twice.
 - Ignore ads, legal notices, opening hours, reviews, and anything that is not a menu item.`;
@@ -56,7 +56,7 @@ const SCHEMA = {
         properties: {
           name: { type: "STRING" },
           description: { type: "STRING" },
-          price: { type: "NUMBER" },
+          price: { type: "NUMBER", nullable: true },
           category: { type: "STRING" },
           dietary_tags: { type: "ARRAY", items: { type: "STRING" } },
         },
@@ -95,9 +95,14 @@ function normalizeTags(raw: unknown): DietaryTag[] {
   return [...out];
 }
 
-function normalizePrice(raw: unknown): number {
-  const n = typeof raw === "number" ? raw : Number(String(raw ?? "").replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+function normalizePrice(raw: unknown): number | null {
+  let n = typeof raw === "number" ? raw : NaN;
+  if (typeof raw === "string") {
+    if (/^\s*(free|complimentary)\s*$/i.test(raw)) return 0;
+    const digits = raw.replace(/[^0-9.]/g, "");
+    if (digits) n = Number(digits);
+  }
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");

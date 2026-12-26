@@ -6,8 +6,8 @@ export interface MenuItem {
   id: string;
   name: string;
   description: string;
-  /** Base price in dollars. */
-  price: number;
+  /** Base price in dollars. 0 is free; null means the menu doesn't list a price. */
+  price: number | null;
   /** Optional size options; price is the size's full price. */
   sizes?: { label: string; price: number }[];
   tags: DietaryTag[];
@@ -26,6 +26,8 @@ export interface OrderLine {
   qty: number;
   sizeIndex: number;
   modifiers: string[];
+  /** Free-text request for the server, e.g. "extra salsa". */
+  note?: string;
 }
 
 export const QUICK_MODIFIERS = [
