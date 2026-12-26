@@ -13,6 +13,10 @@
   --color-navy-light: #1c3560;
   --color-gold: var(--gold);
   --color-gold-light: #f5e7b8;
+  /* Marketing page (meavoxapp.com) */
+  --color-brand-navy: #13294b;
+  --color-brand-navy-dark: #0d1d36;
+  --color-brand-gold: #d4af37;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
