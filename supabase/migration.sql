@@ -369,6 +369,17 @@ drop policy if exists "feedback: admin delete" on public.feedback;
 create policy "feedback: admin delete" on public.feedback
   for delete to authenticated using (public.is_admin());
 
+-- Category and context for the feedback/report forms (used by Sheets + email notifications).
+alter table public.feedback add column if not exists category text
+  check (category in ('bug', 'feature', 'general', 'restaurant_info'));
+alter table public.feedback add column if not exists restaurant_id uuid references public.restaurants(id) on delete set null;
+alter table public.feedback add column if not exists menu_item_id uuid references public.menu_items(id) on delete set null;
+alter table public.reports add column if not exists category text
+  check (category in ('bug', 'feature', 'general', 'restaurant_info'));
+alter table public.reports add column if not exists page text check (page is null or char_length(page) <= 300);
+alter table public.reports add column if not exists contact text check (contact is null or char_length(contact) <= 200);
+notify pgrst, 'reload schema';
+
 -- Dietary tags (GF, DF, NF, V, VG, plus the older Spicy) live in menu_items.dietary_tags.
 -- The column already exists on current databases, so this is a safe no-op there and adds it on older ones.
 alter table public.menu_items add column if not exists dietary_tags text[] default '{}';

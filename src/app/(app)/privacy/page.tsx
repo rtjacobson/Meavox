@@ -33,7 +33,8 @@ export default function PrivacyPage() {
       <h2 className="text-lg font-bold">Services we use</h2>
       <p>
         Accounts and data are stored with Supabase. Place lookups use Google Places, and menu text or photos you submit may be
-        processed by AI services to read menus and make placeholder photos.
+        processed by AI services to read menus and make placeholder photos. Feedback and issue reports, with your email address if
+        we have it, are also copied to a Google Sheet and emailed to our support inbox through Resend.
       </p>
 
       <h2 className="text-lg font-bold">Your choices</h2>

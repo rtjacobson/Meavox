@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Flag, Loader2, Check } from "lucide-react";
 import Modal from "./Modal";
 import SignInPrompt from "./SignInPrompt";
+import CategorySelect from "./CategorySelect";
+import type { FeedbackCategory } from "@/lib/feedbackCategories";
 import { useAuth } from "@/lib/auth";
 import { REPORT_REASONS, submitReport, type ReportReason } from "@/lib/moderation";
 
@@ -19,6 +21,7 @@ export default function ReportButton({
 }) {
   const { user, loading } = useAuth();
   const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState<FeedbackCategory>("restaurant_info");
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,6 +30,7 @@ export default function ReportButton({
 
   function close() {
     setOpen(false);
+    setCategory("restaurant_info");
     setReason(null);
     setNote("");
     setDone(false);
@@ -38,7 +42,7 @@ export default function ReportButton({
     setBusy(true);
     setError(null);
     try {
-      await submitReport({ userId: user.id, restaurantId, menuItemId, reason, note });
+      await submitReport({ category, restaurantId, menuItemId, reason, note, page: window.location.pathname });
       setDone(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send that report.");
@@ -79,6 +83,7 @@ export default function ReportButton({
             </div>
           ) : (
             <div className="mt-4 flex flex-col gap-3">
+              <CategorySelect value={category} onChange={setCategory} />
               <div role="radiogroup" aria-label="What's wrong?" className="grid grid-cols-2 gap-2">
                 {REPORT_REASONS.map((r) => (
                   <button

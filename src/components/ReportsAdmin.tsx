@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { categoryLabel } from "@/lib/feedbackCategories";
 import {
   deleteModeration,
   loadFeedback,
@@ -67,6 +68,7 @@ export default function ReportsAdmin() {
         <div key={r.id} className="flex items-start justify-between gap-3 rounded-2xl border-2 border-navy/10 p-3">
           <div className="min-w-0">
             <p className="font-bold">{reasonLabel(r.reason)}</p>
+            {r.category && <p className="text-sm text-navy/70">{categoryLabel(r.category)}</p>}
             <Link href={`/r/${r.restaurant_id}`} className="font-semibold underline">
               {r.restaurant_name ?? "Restaurant"}
             </Link>
@@ -83,6 +85,7 @@ export default function ReportsAdmin() {
       {feedback.map((f) => (
         <div key={f.id} className="flex items-start justify-between gap-3 rounded-2xl border-2 border-navy/10 p-3">
           <div className="min-w-0">
+            {f.category && <p className="font-bold">{categoryLabel(f.category)}</p>}
             <p className="break-words">{f.message}</p>
             {f.contact && <p className="mt-1 text-sm text-navy/70">{f.contact}</p>}
             <p className="mt-1 text-xs text-navy/70">

@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { Loader2, Check } from "lucide-react";
 import Modal from "./Modal";
+import CategorySelect from "./CategorySelect";
+import type { FeedbackCategory } from "@/lib/feedbackCategories";
 import { useAuth } from "@/lib/auth";
 import { submitFeedback } from "@/lib/moderation";
 
 export default function FeedbackButton() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState<FeedbackCategory>("general");
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
   const [busy, setBusy] = useState(false);
@@ -17,6 +20,7 @@ export default function FeedbackButton() {
 
   function close() {
     setOpen(false);
+    setCategory("general");
     setMessage("");
     setContact("");
     setDone(false);
@@ -29,7 +33,7 @@ export default function FeedbackButton() {
     setBusy(true);
     setError(null);
     try {
-      await submitFeedback({ userId: user?.id, message, contact, page: window.location.pathname });
+      await submitFeedback({ category, message, contact, page: window.location.pathname });
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't send that.");
@@ -57,6 +61,7 @@ export default function FeedbackButton() {
             </div>
           ) : (
             <form onSubmit={send} className="mt-4 flex flex-col gap-3">
+              <CategorySelect value={category} onChange={setCategory} />
               <label className="flex flex-col gap-1 text-sm font-bold text-navy">
                 What&apos;s on your mind?
                 <textarea

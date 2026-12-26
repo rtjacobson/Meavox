@@ -1,3 +1,4 @@
+import type { FeedbackCategory } from "./feedbackCategories";
 import { supabase } from "./supabase";
 
 export const REPORT_REASONS = [
@@ -20,38 +21,40 @@ function explain(e: { message: string; code?: string }): Error {
   return new Error(e.code === "42P01" || e.code === "PGRST205" ? SETUP_HINT : e.message);
 }
 
-export async function submitReport(input: {
-  userId: string;
+/** Both forms post to /api/feedback, which saves to Supabase and then notifies the sheet and support inbox. */
+async function postFeedback(body: Record<string, unknown>): Promise<void> {
+  const { data } = await client().auth.getSession();
+  const token = data.session?.access_token;
+  const res = await fetch("/api/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const out = await res.json().catch(() => null);
+    throw new Error(out?.error ?? "Couldn't send that. Please try again.");
+  }
+}
+
+export function submitReport(input: {
+  category: FeedbackCategory;
   restaurantId: string;
   menuItemId?: string | null;
   reason: ReportReason;
   note: string;
+  page: string;
 }): Promise<void> {
-  const { error } = await client().from("reports").insert({
-    user_id: input.userId,
-    restaurant_id: input.restaurantId,
-    menu_item_id: input.menuItemId ?? null,
-    reason: input.reason,
-    note: input.note.trim().slice(0, 500) || null,
-  });
-  if (error) throw explain(error);
+  const { note, ...rest } = input;
+  return postFeedback({ kind: "report", message: note, ...rest });
 }
 
-export async function submitFeedback(input: {
-  userId?: string | null;
+export function submitFeedback(input: {
+  category: FeedbackCategory;
   message: string;
   contact: string;
   page: string;
 }): Promise<void> {
-  const { error } = await client()
-    .from("feedback")
-    .insert({
-      user_id: input.userId ?? null,
-      message: input.message.trim().slice(0, 2000),
-      contact: input.contact.trim().slice(0, 200) || null,
-      page: input.page.slice(0, 300) || null,
-    });
-  if (error) throw explain(error);
+  return postFeedback({ kind: "feedback", ...input });
 }
 
 export interface ReportRow {
@@ -60,6 +63,7 @@ export interface ReportRow {
   menu_item_id: string | null;
   reason: string;
   note: string | null;
+  category?: string | null;
   created_at: string;
   restaurant_name: string | null;
   item_name: string | null;
@@ -69,6 +73,7 @@ export interface FeedbackRow {
   message: string;
   contact: string | null;
   page: string | null;
+  category?: string | null;
   created_at: string;
 }
 
@@ -76,7 +81,7 @@ export interface FeedbackRow {
 export async function loadReports(): Promise<ReportRow[]> {
   const { data, error } = await client()
     .from("reports")
-    .select("id,restaurant_id,menu_item_id,reason,note,created_at,restaurants(name),menu_items(name)")
+    .select("*,restaurants(name),menu_items(name)")
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw explain(error);
@@ -90,6 +95,7 @@ export async function loadReports(): Promise<ReportRow[]> {
       menu_item_id: r.menu_item_id,
       reason: r.reason,
       note: r.note,
+      category: r.category,
       created_at: r.created_at,
       restaurant_name: one(rest)?.name ?? null,
       item_name: one(item)?.name ?? null,
@@ -100,7 +106,7 @@ export async function loadReports(): Promise<ReportRow[]> {
 export async function loadFeedback(): Promise<FeedbackRow[]> {
   const { data, error } = await client()
     .from("feedback")
-    .select("id,message,contact,page,created_at")
+    .select("*")
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw explain(error);
