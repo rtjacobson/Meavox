@@ -9,6 +9,7 @@ import ShowServer from "./ShowServer";
 import GeneratePhotos from "./GeneratePhotos";
 import AccessibilityCard from "./AccessibilityCard";
 import TestBadge from "./TestBadge";
+import ContributorChip from "./ContributorChip";
 import FavoriteButton from "./FavoriteButton";
 import { useFavorites } from "@/lib/favorites";
 import { useAuth } from "@/lib/auth";
@@ -202,6 +203,7 @@ export default function MenuView({
             Menu managed by owner
           </p>
         )}
+        {restaurantId && <ContributorChip restaurantId={restaurantId} refreshKey={items} />}
         <p className="mt-2 text-sm text-navy/70">
           Tap a photo for details. Tap <span className="font-bold">+</span> to add one to your order.
         </p>

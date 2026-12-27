@@ -290,8 +290,11 @@ export default function ProfileView() {
         <h2 className="text-lg font-extrabold text-navy">Your details</h2>
         <label className="text-sm font-bold text-navy">
           Display name
-          <input className={field} value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
+          <input className={field} value={name} aria-describedby="name-hint" onChange={(e) => { setName(e.target.value); setSaved(false); }} />
         </label>
+        <p id="name-hint" className="-mt-2 text-xs text-navy/70">
+          Shown as your first name and last initial on the leaderboard and on menus you add or edit.
+        </p>
         <div className="grid grid-cols-[1fr_6rem] gap-3">
           <label className="text-sm font-bold text-navy">
             City

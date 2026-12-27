@@ -18,6 +18,10 @@ export default function PrivacyPage() {
           feedback you send. Menu information you submit is visible to everyone who uses Meavox.
         </li>
         <li>
+          <b>Contributor credit:</b> the leaderboard and restaurant pages show your first name and last initial, or a one-word
+          display name. We don&apos;t show your email address, or a display name that just repeats the start of it.
+        </li>
+        <li>
           <b>Optional location:</b> if you allow it, your device&apos;s location is used only to sort nearby restaurants by
           distance and to look up a place through Google Places when you scan a menu. We don&apos;t keep a history of where you
           have been.
