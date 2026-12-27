@@ -1,8 +1,37 @@
-# Meavox v2 — Project Bible
+# Meavox — Project Bible
 
 Meavox is a **100% free, ad-free, crowd-sourced visual dining app**. It helps non-verbal diners and their families see literal food photos, prices, and accessibility details, then order using a high-contrast **Show Server** screen.
 
 This file is the source of truth for product rules. If code and this file disagree, fix one of them on purpose.
+
+---
+
+## Current Status — v1.0 Parked
+
+Parked on 2026-12-26. Active development is paused while beta feedback comes in. `main` is the only branch. The sections after this one are product rules; some describe things not built yet (see "Not built or not enforced").
+
+### Live on `main`
+
+- **Sites:** marketing landing page on `meavoxapp.com` (tip links: Ko-fi and crypto), web app on `app.meavoxapp.com`. Host routing is in `src/proxy.ts`.
+- **Feedback and issue reports:** saved to Supabase, then logged to a Google Sheet (`scripts/feedback-sheet.gs`) and emailed to `support@meavoxapp.com` through Resend. See `src/app/api/feedback/route.ts` and `src/lib/feedbackNotify.ts`.
+- **Prices:** optional. `0` means free, blank means the menu lists none.
+- **Contributors:** navy/gold badges on menus and a Top Contributors board. Public names are shortened, and names derived from an email address are masked.
+- **Owner claims:** admin approves or rejects at `/admin/claims`. Owners and admins can lock the whole menu, one item, its photo or its price.
+- **Soft-delete and rollback:** deleted items are hidden, not removed. `/admin/history` shows changes with Restore / Undo (admins see all, owners see their restaurant). Postgres triggers and RLS enforce this and the locks.
+- **Database:** `supabase/history_and_locking.sql` has been run on the live project. A fresh project needs `supabase/migration.sql` only.
+
+### Not built or not enforced
+
+- Discount codes, reviews and `owner_response` (section 3) are not built.
+- Section 3 says owners can never edit accessibility ratings. Today any signed-in user, owners included, can edit the accessibility card.
+- Any signed-in user can soft-delete an item that has no lock on an unlocked menu. On an unclaimed restaurant only an admin can restore it.
+- There is no automated test suite.
+
+### Parked for later
+
+- Review incoming beta feedback (Google Sheet and `support@meavoxapp.com`).
+- v2 features and polish, chosen from real user feedback.
+- Formal donations are not wired up. Until then, keep nonprofit and donation-organization details out of this repo.
 
 ---
 
