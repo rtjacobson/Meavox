@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BadgeCheck, Lock, LockOpen } from "lucide-react";
+import Link from "next/link";
+import { BadgeCheck, History, Lock, LockOpen } from "lucide-react";
 import { setRestaurantLocked, type Ownership } from "@/lib/menuDb";
 
 /** Owner / admin bar: "Verified Owner" badge and the Lock Menu toggle. Parent renders it only for owners and admins. */
@@ -56,8 +57,15 @@ export default function OwnerControls({
       </label>
       <p className="text-sm text-navy/70">
         Locking stops other people from editing or overwriting your official menu items and photos. You and admins can
-        always keep editing and swapping photos.
+        always keep editing and swapping photos. To lock just one dish, photo or price, open that dish.
       </p>
+      <Link
+        href={`/admin/history?restaurant=${ownership.restaurantId}`}
+        className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold underline"
+      >
+        <History className="h-4 w-4" aria-hidden />
+        Change history &amp; undo
+      </Link>
       {error && (
         <p role="alert" className="mt-2 text-sm font-semibold text-red-800">
           {error}

@@ -289,6 +289,8 @@ export async function loadRestaurantMenu(id: string): Promise<{
       category,
       isDrink: /drink|beverage/i.test(category),
       isLocked: m.is_locked === true,
+      photoLocked: m.photo_locked === true,
+      priceLocked: m.price_locked === true,
     };
   });
 
@@ -401,11 +403,24 @@ export async function setRestaurantLocked(id: string, isLocked: boolean): Promis
   if (!data || data.length === 0) throw new DbError("Supabase blocked the change (no row was updated).", "rls-update");
 }
 
-/** Owner or admin (row-level security enforces it): lock or unlock one item for public edits. */
-export async function setItemLocked(id: string, isLocked: boolean): Promise<void> {
-  const { data, error } = await client().from("menu_items").update({ is_locked: isLocked }).eq("id", id).select("id");
+const LOCK_COLUMNS = { isLocked: "is_locked", photoLocked: "photo_locked", priceLocked: "price_locked" } as const;
+export type ItemLock = keyof typeof LOCK_COLUMNS;
+
+/** Owner or admin (the database enforces it): lock or unlock an item, its photo or its price. */
+export async function setItemLock(id: string, lock: ItemLock, locked: boolean): Promise<void> {
+  const { data, error } = await client()
+    .from("menu_items")
+    .update({ [LOCK_COLUMNS[lock]]: locked })
+    .eq("id", id)
+    .select("id");
   if (error) fail(error);
   if (!data || data.length === 0) throw new DbError("Supabase blocked the change (no row was updated).", "rls-update");
+}
+
+/** Hide an item from the menu. It stays in the history, where the owner or an admin can restore it. */
+export async function softDeleteMenuItem(id: string): Promise<void> {
+  const { error } = await client().rpc("soft_delete_menu_item", { p_item_id: id });
+  if (error) fail(error);
 }
 
 /** Admin only: mark or unmark a restaurant as a hidden test record. */

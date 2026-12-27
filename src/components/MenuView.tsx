@@ -28,6 +28,7 @@ export default function MenuView({
   items,
   onItemImage,
   onItemUpdate,
+  onItemDelete,
   ownership,
 }: {
   restaurant: { name: string; address: string; mapsUrl?: string | null; isTest?: boolean };
@@ -39,6 +40,8 @@ export default function MenuView({
   onItemImage?: (id: string, url: string) => void;
   /** Set for saved menus: lets the detail view edit an item and replace its photo. */
   onItemUpdate?: (updated: MenuItem) => void;
+  /** Set for saved menus: lets the detail view remove an item. */
+  onItemDelete?: (id: string) => void;
   /** Owner / lock state of this menu; locked menus hide public edit controls. */
   ownership?: Ownership;
 }) {
@@ -200,7 +203,7 @@ export default function MenuView({
         {ownership?.isLocked && !isManager && (
           <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-navy/70">
             <Lock className="h-4 w-4" aria-hidden />
-            Menu managed by owner
+            {ownership.isClaimed ? "Owner verified / Locked" : "Locked"}: to fix something, use Report issue
           </p>
         )}
         {restaurantId && <ContributorChip restaurantId={restaurantId} refreshKey={items} />}
@@ -346,6 +349,18 @@ export default function MenuView({
           canEdit={canEdit}
           isManager={isManager}
           isOwner={isOwner}
+          menuClaimed={ownership?.isClaimed}
+          onDeleted={
+            onItemDelete
+              ? (id) => {
+                  setDetail(null);
+                  // Deleted dishes must not reach Show Server either.
+                  setLines((prev) => prev.filter((l) => l.item.id !== id));
+                  onItemDelete(id);
+                  showToast(`Removed ${detail.name}`);
+                }
+              : undefined
+          }
           onSaved={
             onItemUpdate
               ? (u) => {

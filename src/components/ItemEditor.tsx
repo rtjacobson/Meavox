@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Loader2 } from "lucide-react";
+import { Camera, Loader2, Lock } from "lucide-react";
 import SqlHelp from "./SqlHelp";
 import PriceField from "./PriceField";
-import { parsePrice, priceToInput } from "@/lib/price";
+import { formatPrice, parsePrice, priceToInput } from "@/lib/price";
 import { PRICE_SQL } from "@/lib/setupSql";
 import { compressImage } from "@/lib/compressImage";
 import { DbError, replaceItemPhoto, updateMenuItem } from "@/lib/menuDb";
@@ -15,6 +15,13 @@ const ALL_TAGS = DIETARY_TAGS.map(({ tag, label }) => ({ tag, label: tag === "Sp
 
 const field = "mt-1 min-h-12 w-full rounded-xl border-2 border-navy/20 bg-white px-3 text-lg text-navy";
 
+const FrozenNote = ({ children }: { children: string }) => (
+  <p className="flex items-center gap-1.5 text-sm font-semibold text-navy/70">
+    <Lock className="h-4 w-4 shrink-0" aria-hidden />
+    {children}
+  </p>
+);
+
 /** Edit form + real-photo upload, shown inside the item detail view. */
 export default function ItemEditor({
   item,
@@ -23,8 +30,13 @@ export default function ItemEditor({
   onCancel,
   onEarned,
   asOwner = false,
+  photoFrozen = false,
+  priceFrozen = false,
 }: {
   item: MenuItem;
+  /** The owner locked the photo / price and the viewer can't change it. */
+  photoFrozen?: boolean;
+  priceFrozen?: boolean;
   /** Photo uploads count as official owner photos (verified owner only). */
   asOwner?: boolean;
   categories: string[];
@@ -113,6 +125,9 @@ export default function ItemEditor({
     <div className="flex flex-col gap-4">
       <h3 className="text-xl font-extrabold text-navy">Edit item</h3>
 
+      {photoFrozen ? (
+        <FrozenNote>The owner locked this photo.</FrozenNote>
+      ) : (
       <div className="rounded-2xl border-2 border-dashed border-navy/25 p-3">
         <input
           ref={fileRef}
@@ -133,6 +148,7 @@ export default function ItemEditor({
         </button>
         <p className="mt-2 text-xs text-navy/70">Replaces the current picture right away.</p>
       </div>
+      )}
 
       <label className="text-sm font-bold text-navy">
         Name
@@ -143,7 +159,15 @@ export default function ItemEditor({
         <textarea className={`${field} py-2`} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <div className="grid grid-cols-2 items-start gap-3">
-        <PriceField value={price} onChange={setPrice} invalid={parsePrice(price) === undefined} />
+        {priceFrozen ? (
+          <div className="flex flex-col gap-1 text-sm font-bold text-navy">
+            Price
+            <span className="flex min-h-12 items-center text-lg font-normal">{formatPrice(item.price)}</span>
+            <FrozenNote>Locked by the owner.</FrozenNote>
+          </div>
+        ) : (
+          <PriceField value={price} onChange={setPrice} invalid={parsePrice(price) === undefined} />
+        )}
         <label className="text-sm font-bold text-navy">
           Category
           <input className={field} list="item-categories" value={category} onChange={(e) => setCategory(e.target.value)} />

@@ -85,6 +85,9 @@ export default function AdminBar({
       <Link href="/admin/claims" className="mt-1 flex min-h-11 items-center text-sm font-bold text-navy underline">
         Review owner claims
       </Link>
+      <Link href="/admin/history" className="mt-1 flex min-h-11 items-center text-sm font-bold text-navy underline">
+        Change history &amp; undo
+      </Link>
       <label className="mt-1 flex min-h-11 items-center gap-3 text-sm font-bold text-navy">
         <input
           type="checkbox"

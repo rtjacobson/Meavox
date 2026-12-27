@@ -122,6 +122,8 @@ export default function RestaurantMenu({ id }: { id: string }) {
     setState((prev) =>
       prev.kind === "ready" ? { ...prev, items: prev.items.map((i) => (i.id === u.id ? u : i)) } : prev,
     );
+  const setDeleted = (itemId: string) =>
+    setState((prev) => (prev.kind === "ready" ? { ...prev, items: prev.items.filter((i) => i.id !== itemId) } : prev));
   const setImage = (itemId: string, url: string) =>
     setState((prev) =>
       prev.kind === "ready"
@@ -134,7 +136,7 @@ export default function RestaurantMenu({ id }: { id: string }) {
   return (
     <>
       {ownerBar && <div className="mb-5">{ownerBar}</div>}
-      <MenuView restaurant={state.restaurant} restaurantId={id} menuSource={state.menuSource} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} ownership={own} />
+      <MenuView restaurant={state.restaurant} restaurantId={id} menuSource={state.menuSource} items={state.items} onItemImage={setImage} onItemUpdate={setUpdated} onItemDelete={setDeleted} ownership={own} />
       <div className="px-4 pb-8">
         <ReportButton restaurantId={id} />
         {claim && <div>{claim}</div>}

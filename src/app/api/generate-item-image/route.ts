@@ -44,21 +44,22 @@ export async function POST(request: Request) {
 
   const { data: item, error: readErr } = await db
     .from("menu_items")
-    .select("*") // includes is_locked once that column exists
+    .select("*") // includes the lock and soft-delete columns once they exist
     .eq("id", itemId)
     .maybeSingle();
   if (readErr) return fail(readErr.message, 500, "db");
-  if (!item) return fail("That menu item doesn't exist.", 404);
+  if (!item || item.deleted_at) return fail("That menu item doesn't exist.", 404);
   if (item.image_url) return Response.json({ imageUrl: item.image_url, reused: true });
-  // Menu and item locks are checked here as well as by row-level security, which the service-role
-  // key bypasses. A locked item needs a manager; otherwise the menu lock decides.
+  // Checked here so a locked item never costs an AI generation. A locked item or photo needs a
+  // manager; otherwise the menu lock decides.
+  const needsManager = item.is_locked === true || item.photo_locked === true;
   const { data: allowed, error: lockErr } = await signedIn.db.rpc(
-    item.is_locked === true ? "can_manage_restaurant" : "can_edit_menu",
+    needsManager ? "can_manage_restaurant" : "can_edit_menu",
     { rid: item.restaurant_id },
   );
   if (lockErr) return fail(`Supabase said: ${lockErr.message}`, 500, "db");
   if (allowed !== true) {
-    return fail(item.is_locked === true ? "This item is locked by the owner." : "This menu is managed by its owner.", 403);
+    return fail(needsManager ? "This item is locked by the owner." : "This menu is managed by its owner.", 403);
   }
 
   // Server-side cap: 5 AI images per user per restaurant (counted from the log, so replacing
@@ -105,8 +106,9 @@ export async function POST(request: Request) {
 
   const imageUrl = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
+  // Saved as the signed-in user (never the service key), so locks apply and history names them.
   // RLS-blocked updates return no error but zero rows, so ask for the row back.
-  const { data: updated, error: updErr } = await db
+  const { data: updated, error: updErr } = await signedIn.db
     .from("menu_items")
     .update({ image_url: imageUrl, image_source: "ai" })
     .eq("id", itemId)

@@ -91,8 +91,8 @@ export default function MenuCard({
 
       <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5">
         <SourceBadge source={item.image_source} />
-        {item.isLocked && (
-          <span role="img" aria-label="Locked item" className="rounded-full bg-black/45 p-1.5 text-white/90 backdrop-blur">
+        {(item.isLocked || item.photoLocked || item.priceLocked) && (
+          <span role="img" aria-label="Locked by owner" title="Locked by owner" className="rounded-full bg-black/45 p-1.5 text-white/90 backdrop-blur">
             <Lock className="h-3 w-3" aria-hidden />
           </span>
         )}

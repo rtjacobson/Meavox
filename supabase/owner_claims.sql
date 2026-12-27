@@ -91,14 +91,22 @@ create policy "owner_claims: admin update" on public.owner_claims
 create or replace function public.can_manage_restaurant(rid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select public.is_admin()
-    or exists (select 1 from public.restaurants r where r.id = rid and r.owner_id = auth.uid());
+    or exists (
+      select 1 from public.restaurants r
+      where r.owner_id = auth.uid()
+        and (r.id = rid or r.id = (select l.menu_source_id from public.restaurants l where l.id = rid))
+    );
 $$;
 grant execute on function public.can_manage_restaurant(uuid) to authenticated;
 
 create or replace function public.can_edit_menu(rid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select public.can_manage_restaurant(rid)
-    or not coalesce((select r.is_locked from public.restaurants r where r.id = rid), false);
+    or not exists (
+      select 1 from public.restaurants r
+      where r.is_locked
+        and (r.id = rid or r.id = (select l.menu_source_id from public.restaurants l where l.id = rid))
+    );
 $$;
 grant execute on function public.can_edit_menu(uuid) to authenticated;
 
@@ -113,19 +121,27 @@ create or replace function public.restaurants_guard_ownership()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null or public.is_admin() then return new; end if; -- SQL editor / admins
+  if tg_op = 'INSERT' then
+    if new.owner_id is not null or new.is_claimed or new.is_locked or new.is_test
+       or new.menu_source_id is not null then
+      raise exception 'Only admins can set ownership, locks, test flags or linked menus.' using errcode = '42501';
+    end if;
+    return new;
+  end if;
   if new.owner_id is distinct from old.owner_id
      or new.is_claimed is distinct from old.is_claimed
-     or new.is_test is distinct from old.is_test then
-    raise exception 'Only admins can change ownership or test flags.';
+     or new.is_test is distinct from old.is_test
+     or new.menu_source_id is distinct from old.menu_source_id then
+    raise exception 'Only admins can change ownership, test flags or linked menus.' using errcode = '42501';
   end if;
   if new.is_locked is distinct from old.is_locked and old.owner_id is distinct from auth.uid() then
-    raise exception 'Only the verified owner or an admin can lock or unlock the menu.';
+    raise exception 'Only the verified owner or an admin can lock or unlock the menu.' using errcode = '42501';
   end if;
   return new;
 end;
 $$;
 drop trigger if exists restaurants_guard_ownership on public.restaurants;
-create trigger restaurants_guard_ownership before update on public.restaurants
+create trigger restaurants_guard_ownership before insert or update on public.restaurants
   for each row execute function public.restaurants_guard_ownership();
 
 -- 5) Menu items: locked menus are editable only by the owner and admins

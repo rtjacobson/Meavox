@@ -18,6 +18,10 @@ export interface MenuItem {
   isDrink?: boolean;
   /** Locked items can be changed only by the verified owner or an admin. */
   isLocked?: boolean;
+  /** Only the owner or an admin can replace the photo. */
+  photoLocked?: boolean;
+  /** Only the owner or an admin can change the price. */
+  priceLocked?: boolean;
 }
 
 export interface OrderLine {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X, Minus, Plus, Pencil, Lock, LockOpen, Loader2, Volume2, Square } from "lucide-react";
+import { X, Minus, Plus, Pencil, Lock, Loader2, Volume2, Square, Trash2 } from "lucide-react";
 import { FoodImage, SourceBadge } from "./MenuCard";
 import ItemEditor from "./ItemEditor";
 import PhotoActions from "./PhotoActions";
@@ -11,8 +11,8 @@ import FavoriteButton from "./FavoriteButton";
 import SqlHelp from "./SqlHelp";
 import { useAuth } from "@/lib/auth";
 import { formatPrice } from "@/lib/price";
-import { setItemLocked } from "@/lib/menuDb";
-import { ITEM_LOCK_SQL } from "@/lib/setupSql";
+import { setItemLock, softDeleteMenuItem, type ItemLock } from "@/lib/menuDb";
+import { HISTORY_LOCKING_SQL } from "@/lib/setupSql";
 import { TAG_LABELS, TAG_STYLES } from "@/lib/dietary";
 import type { MenuItem } from "@/lib/types";
 
@@ -75,11 +75,19 @@ function ReadAloud({ name, text }: { name: string; text: string }) {
   );
 }
 
+const LOCK_TOGGLES: { key: ItemLock; label: string }[] = [
+  { key: "isLocked", label: "Lock whole item" },
+  { key: "photoLocked", label: "Lock photo" },
+  { key: "priceLocked", label: "Lock price" },
+];
+
 export default function ItemDetail({
   item,
   onClose,
   onAdd,
   onSaved,
+  onDeleted,
+  menuClaimed = false,
   categories = [],
   restaurantId,
   canEdit = true,
@@ -97,6 +105,10 @@ export default function ItemDetail({
   onAdd: (qty: number, sizeIndex: number) => void;
   /** Provided only for saved (database) items; enables "Edit item / Replace photo". */
   onSaved?: (updated: MenuItem) => void;
+  /** Called after the item is removed from the menu. */
+  onDeleted?: (id: string) => void;
+  /** The restaurant has a verified owner. */
+  menuClaimed?: boolean;
   categories?: string[];
   /** Saved restaurant this dish belongs to; enables "Report issue". */
   restaurantId?: string;
@@ -129,24 +141,47 @@ export default function ItemDetail({
     };
   }, [onClose]);
 
-  const [lockBusy, setLockBusy] = useState(false);
-  const [lockError, setLockError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<{ message: string; sql: boolean } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const itemLocked = !!item.isLocked && !isManager;
   const editable = canEdit && !itemLocked;
+  const photoFrozen = !!item.photoLocked && !isManager;
+  const priceFrozen = !!item.priceLocked && !isManager;
+  const deletable = editable && !photoFrozen && !priceFrozen;
 
-  async function toggleLock() {
-    if (!onSaved) return;
-    setLockBusy(true);
-    setLockError(null);
+  // What's locked, for the badge and for explaining to other people why they can't change it.
+  const lockedParts = !canEdit
+    ? "this menu"
+    : item.isLocked
+      ? "this item"
+      : [item.photoLocked && "the photo", item.priceLocked && "the price"].filter(Boolean).join(" and ");
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setActionError(null);
     try {
-      await setItemLocked(item.id, !item.isLocked);
-      onSaved({ ...item, isLocked: !item.isLocked });
+      await action();
     } catch (e) {
-      setLockError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+      const message = e instanceof Error ? e.message : "Something went wrong. Please try again.";
+      // Missing column or function: the latest SQL hasn't been run.
+      setActionError({ message, sql: /column|function|schema cache/i.test(message) });
     } finally {
-      setLockBusy(false);
+      setBusy(false);
     }
   }
+
+  const toggleLock = (key: ItemLock) =>
+    run(async () => {
+      await setItemLock(item.id, key, !item[key]);
+      onSaved?.({ ...item, [key]: !item[key] });
+    });
+
+  const remove = () =>
+    run(async () => {
+      await softDeleteMenuItem(item.id);
+      onDeleted?.(item.id);
+    });
 
   const price = item.sizes ? item.sizes[sizeIndex].price : item.price;
 
@@ -201,6 +236,8 @@ export default function ItemDetail({
           <ItemEditor
             item={item}
             asOwner={isOwner}
+            photoFrozen={photoFrozen}
+            priceFrozen={priceFrozen}
             categories={categories}
             onSaved={onSaved}
             onCancel={() => setEditing(false)}
@@ -220,10 +257,10 @@ export default function ItemDetail({
             {formatPrice(price)}
           </p>
         </div>
-        {item.isLocked && (
+        {lockedParts && (
           <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-navy/10 px-2.5 py-1 text-xs font-semibold text-navy/70">
             <Lock className="h-3 w-3" aria-hidden />
-            Locked item
+            {menuClaimed ? "Owner verified / Locked" : "Locked"}
           </p>
         )}
         <p className="mt-3 text-lg text-navy/80">{item.description}</p>
@@ -264,15 +301,26 @@ export default function ItemDetail({
           </p>
         )}
 
-        {onSaved && editable && !item.image_url && (
+        {onSaved && editable && !photoFrozen && !item.image_url && (
           <PhotoActions item={item} asOwner={isOwner} onSaved={onSaved} onEarned={(p) => setEarned((n) => n + p)} />
         )}
 
-        {onSaved && !editable && (
-          <p className="mt-8 flex items-center gap-1.5 text-sm font-semibold text-navy/70">
-            <Lock className="h-4 w-4" aria-hidden />
-            {canEdit ? "Locked by owner" : "Menu managed by owner"}
-          </p>
+        {onSaved && !isManager && lockedParts && (
+          <div className="mt-8 rounded-xl bg-navy/5 p-3 text-sm text-navy">
+            <p>
+              The {menuClaimed ? "verified owner" : "site team"} locked {lockedParts}, so you can&apos;t{" "}
+              {editable ? "change that or delete this dish" : "edit or delete this dish"}.
+              {restaurantId && (
+                <>
+                  {" "}
+                  Spot a mistake? Use <b>Report issue → Locked or flagged restaurant info</b>.
+                </>
+              )}
+            </p>
+            {restaurantId && (
+              <ReportButton restaurantId={restaurantId} menuItemId={item.id} />
+            )}
+          </div>
         )}
         {onSaved && editable && (
           <button
@@ -289,26 +337,68 @@ export default function ItemDetail({
           </button>
         )}
         {onSaved && isManager && (
-          <div>
-            <button
-              type="button"
-              onClick={toggleLock}
-              disabled={lockBusy}
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy/70 underline underline-offset-2 disabled:opacity-60"
-            >
-              {lockBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              ) : item.isLocked ? (
-                <LockOpen className="h-4 w-4" aria-hidden />
-              ) : (
-                <Lock className="h-4 w-4" aria-hidden />
-              )}
-              {item.isLocked ? "Unlock item" : "Lock item"}
-            </button>
-            {lockError && <SqlHelp message={lockError} sql={ITEM_LOCK_SQL} />}
+          <fieldset className="mt-3">
+            <legend className="text-sm font-bold text-navy">Owner locks</legend>
+            {LOCK_TOGGLES.map(({ key, label }) => (
+              <label key={key} className="flex min-h-11 items-center gap-3 text-sm font-semibold text-navy">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-navy"
+                  checked={!!item[key]}
+                  disabled={busy}
+                  onChange={() => toggleLock(key)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {onDeleted && deletable && user && (
+          <div className="mt-1">
+            {confirmDelete ? (
+              <div role="alertdialog" aria-label={`Confirm delete ${item.name}`} className="rounded-xl border-2 border-red-300 p-3">
+                <p className="text-sm font-bold text-navy">
+                  Remove &ldquo;{item.name}&rdquo; from the menu? The owner or an admin can restore it.
+                </p>
+                <div className="mt-2 flex gap-3">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmDelete(false)}
+                    className="min-h-11 flex-1 rounded-xl border-2 border-navy/30 font-bold text-navy"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={remove}
+                    className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-red-700 font-bold text-white disabled:opacity-70"
+                  >
+                    {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                    Delete item
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-red-800 underline underline-offset-2"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+                Delete item
+              </button>
+            )}
           </div>
         )}
-        {onSaved && restaurantId && (
+        {actionError &&
+          (actionError.sql ? (
+            <SqlHelp message={actionError.message} sql={HISTORY_LOCKING_SQL} />
+          ) : (
+            <p role="alert" className="mt-2 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-950">{actionError.message}</p>
+          ))}
+        {onSaved && restaurantId && (isManager || !lockedParts) && (
           <div>
             <ReportButton restaurantId={restaurantId} menuItemId={item.id} />
           </div>
